@@ -89,7 +89,7 @@
   })();
   if (GL) {
     $('#guide-link').href = GL.guide;
-    $('#sheet-guide').href = `${GL.base}#step-4-connect-a-google-sheet`;
+    $('#sheet-guide').href = `${GL.base}#step-2-connect-a-google-sheet`;
     $('#gl-audio').innerHTML = `(<a href="${GL.audio}" target="_blank" rel="noopener">${GL.audioLabel}</a>, ${GL.audioHow})`;
     $('#gl-config').innerHTML = `(<a href="${GL.config}" target="_blank" rel="noopener">open config.json for editing</a> and ${GL.configHow})`;
     $('#publish-steps li:nth-child(2)').innerHTML = `Open <code>config.json</code> in your project ${$('#gl-config').outerHTML}.`;
