@@ -2,7 +2,7 @@
   "version": 1,
   "id": "demo-test",
   "title": "Demo listening test",
-  "intro": "Thank you for taking part. You will compare short audio clips and tell us what you hear. There are no right or wrong answers for the ratings: we are interested in your opinion.\n\nThis is the demo test that comes with the template. Replace it with your own using the Test builder.",
+  "intro": "Thank you for taking part. You will listen to short audio clips and tell us what you hear. There are no right or wrong answers for the ratings: we are interested in your opinion.\n\nThis is the demo test that comes with the template. Replace it with your own using the Test builder.",
   "researcher": {
     "name": "Your name",
     "email": "you@example.ac.uk",
@@ -201,6 +201,56 @@
             "file": "audio/demo_mp3_64k.wav",
             "label": "MP3 64 kbit/s"
           }
+        }
+      ]
+    },
+    {
+      "type": "acr",
+      "id": "mos",
+      "title": "Part 5: Rate the quality (MOS)",
+      "instructions": "You will hear four short clips, one at a time. Rate the quality of each one, from Bad to Excellent. There are no right or wrong answers.",
+      "question": "How would you rate the quality of this recording?",
+      "scale": [
+        "Bad",
+        "Poor",
+        "Fair",
+        "Good",
+        "Excellent"
+      ],
+      "repeats": 1,
+      "allowReplay": true,
+      "listenFirst": true,
+      "maxDuration": 4,
+      "randomiseTrials": true,
+      "trials": [
+        {
+          "id": "t1",
+          "title": "demo",
+          "file": "audio/demo_reference.wav",
+          "condition_label": "Reference",
+          "condition_id": "reference",
+          "role": "hidden_reference"
+        },
+        {
+          "id": "t2",
+          "title": "demo",
+          "file": "audio/demo_mp3_128k.wav",
+          "condition_label": "MP3 128 kbit/s",
+          "condition_id": "mp3_128"
+        },
+        {
+          "id": "t3",
+          "title": "demo",
+          "file": "audio/demo_mp3_64k.wav",
+          "condition_label": "MP3 64 kbit/s",
+          "condition_id": "mp3_64"
+        },
+        {
+          "id": "t4",
+          "title": "demo",
+          "file": "audio/demo_mp3_32k.wav",
+          "condition_label": "MP3 32 kbit/s",
+          "condition_id": "mp3_32"
         }
       ]
     }

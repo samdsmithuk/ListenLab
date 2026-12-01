@@ -79,3 +79,14 @@ table.stats th { color: var(--muted); font-weight: 600; }
 .report-head .small-btn { margin-left: auto; }
 .report p { margin: 8px 0 0; font-size: .93rem; }
 @media (max-width: 760px) { .load-grid { grid-template-columns: 1fr; } }
+
+.templates { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.templates button { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; font-weight: normal; }
+.templates button b { font-size: 1rem; }
+.templates button span { color: var(--muted); font-size: .85rem; }
+.type-acr { background: #0f8b8d; }
+.acr-trial { display: grid; grid-template-columns: 28px 1fr 1.3fr auto; gap: 10px; align-items: end; }
+.acr-trial .field { margin-bottom: 4px; }
+.acr-trial .gain-note { grid-column: 2 / -1; }
+.names-help { margin-top: -4px; }
+@media (max-width: 760px) { .acr-trial { grid-template-columns: 1fr; } }

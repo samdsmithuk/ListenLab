@@ -287,3 +287,16 @@ button.sample.big-sample.x { border-style: dashed; border-width: 2px; }
   .progress { width: 90px; }
 }
 .code-card .pcode { font: 700 1.35rem ui-monospace, Consolas, monospace; letter-spacing: .06em; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; padding: 4px 12px; margin-right: 6px; user-select: all; }
+
+.acr-card { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.acr-meter { flex: 1; min-width: 160px; max-width: none; }
+.acr-meter > div { transition: none; }
+.rating-list { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.rate-btn { display: flex; align-items: center; gap: 14px; text-align: left; padding: 11px 16px; font-size: 1.05rem; }
+.rate-btn .rv { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font-weight: 700; }
+.rate-btn.chosen { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rate-btn.chosen .rv { background: var(--accent-ink); color: var(--accent); border-color: var(--accent-ink); }
+
+a.button-like { display: inline-block; font-weight: 600; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; background: var(--surface); color: var(--ink); }
+a.button-like.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+a.button-like.big { padding: 11px 22px; font-size: 1.02rem; }

@@ -31,8 +31,20 @@
     </ul>
   </div>
 
+  <div class="card" id="templates-card">
+    <h2>Start from a template</h2>
+    <p class="small">The quickest way to begin: pick the kind of test you need. You'll get sensible settings, instructions and questions,
+      and only need to add your audio files and your details. You can change everything afterwards.</p>
+    <div class="templates">
+      <button data-act="template" data-t="mushra"><b>Compare quality</b><span>MUSHRA: rate several versions against a reference (codecs, processing, rendering)</span></button>
+      <button data-act="template" data-t="abx"><b>Can people hear a difference?</b><span>ABX: is X the same as A or B?</span></button>
+      <button data-act="template" data-t="ab"><b>Which do people prefer?</b><span>A/B preference between two versions</span></button>
+      <button data-act="template" data-t="mos"><b>Rate speech or audio quality</b><span>MOS (ITU-T P.800): rate one clip at a time from Bad to Excellent</span></button>
+    </div>
+  </div>
+
   <div class="card" id="start-card">
-    <h2>Start</h2>
+    <h2>Or start from</h2>
     <div class="actions">
       <button id="load-project">Load this project's config.json</button>
       <label class="button-like">Open a config.json file<input type="file" id="open-config" accept=".json,application/json" hidden></label>
@@ -110,6 +122,7 @@
       <dt>A/B</dt><dd>Which of two versions do you prefer? (Preference test.)</dd>
       <dt>ABX</dt><dd>A and B are different; is X the same as A or B? Tests whether people can hear a difference at all.</dd>
       <dt>AXB</dt><dd>Hear A, X, B in turn; does X match A or B? Like ABX, with a fixed listening order.</dd>
+      <dt>MOS</dt><dd>Rate one clip at a time from Bad (1) to Excellent (5): the Absolute Category Rating of ITU-T P.800. The usual test for speech, TTS and telephony.</dd>
     </dl>
     <div id="blocks"></div>
     <div class="actions">
@@ -117,6 +130,7 @@
       <button data-act="addBlock" data-type="ab">+ A/B part</button>
       <button data-act="addBlock" data-type="abx">+ ABX part</button>
       <button data-act="addBlock" data-type="axb">+ AXB part</button>
+      <button data-act="addBlock" data-type="acr">+ MOS part</button>
     </div>
     <label class="check"><input type="checkbox" data-path="randomiseBlocks" data-kind="bool"> Present the parts in a random order
       <span class="muted">(practice parts always come first)</span></label>
@@ -130,6 +144,13 @@
     <label class="field">Google Apps Script web-app URL <span class="muted">(ends in <code>/exec</code>)</span>
       <input data-path="results.endpoint" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
     <div class="actions"><button id="test-endpoint">Test the connection</button><span id="endpoint-state" class="small"></span></div>
+    <h3>At the end of the test <span class="muted">(optional)</span></h3>
+    <p class="small">If you recruit through Prolific, SONA or another site, put its completion link here. Participants are sent there once
+      their answers are saved. <code>{pid}</code> is replaced by their participant ID and <code>{code}</code> by their participant code.</p>
+    <div class="grid2">
+      <label class="field">Link when they finish<input data-path="finishUrl" placeholder="https://app.prolific.com/submissions/complete?cc=…" spellcheck="false"></label>
+      <label class="field">Link if the headphone check stops them <span class="muted">(optional)</span><input data-path="screenOutUrl" placeholder="https://…" spellcheck="false"></label>
+    </div>
     <label class="check"><input type="checkbox" data-path="results.allowDownload" data-kind="bool"> Let participants download their answers at the end
       <span class="muted">(a back-up in case saving fails. Without a Sheet, this is the only way you get results)</span></label>
   </section>
@@ -159,7 +180,7 @@
 </main>
 
 <footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.2.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
+  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.3.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
 
 <script src="builder.js"></script>
 </body>

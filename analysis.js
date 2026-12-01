@@ -251,7 +251,7 @@
     for (const b of [...new Set(rows.map((r) => r.block_id))]) {
       const br = rows.filter((r) => r.block_id === b), type = br[0].block_type;
       BLOCKS.push({ id: b, type, title: br[0].block_title || b });
-      html += type === 'mushra' ? mushraCard(b, br) : type === 'ab' ? abCard(b, br) : discrimCard(b, br);
+      html += type === 'mushra' ? mushraCard(b, br) : type === 'ab' ? abCard(b, br) : type === 'acr' ? acrCard(b, br) : discrimCard(b, br);
     }
     out.innerHTML = html;
   }
@@ -434,6 +434,87 @@
     return html + '</div>';
   }
 
+  /* ------------------------------------------------------------------ MOS (ACR, ITU-T P.800) */
+  function mosPlot(conds, title, series, labels) {   // conds: [{label, role, vals: [values per series]}]
+    const k = series.length, top = labels.length, W = 860, L = 120, R = 16, T = k > 1 ? 52 : 34, B = 110, H = 360 + T - 34, pw = W - L - R, ph = H - T - B, bw = pw / conds.length;
+    const Y = (v) => T + ph * (1 - (v - 1) / (top - 1));
+    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"><title>${esc(title)}</title>`;
+    labels.forEach((lab, i) => { const v = i + 1; s += `<line x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dde2e8"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#5d6b7a" font-size="12">${v} ${esc(lab)}</text>`; });
+    conds.forEach((g, i) => {
+      const slot = bw * 0.7 / k;
+      g.vals.forEach((v, j) => {
+        if (!v.length) return;
+        const c = k > 1 ? SERIES[j % SERIES.length] : roleColour(g.role, i), cx = L + bw * i + bw * 0.15 + slot * (j + 0.5), m = S.mean(v), ci = S.ci(v);
+        if (!isNaN(ci) && v.length >= 3) s += `<line x1="${cx}" x2="${cx}" y1="${Y(Math.min(top, m + ci))}" y2="${Y(Math.max(1, m - ci))}" stroke="#1b2430" stroke-width="2"/><line x1="${cx - 6}" x2="${cx + 6}" y1="${Y(Math.min(top, m + ci))}" y2="${Y(Math.min(top, m + ci))}" stroke="#1b2430" stroke-width="2"/><line x1="${cx - 6}" x2="${cx + 6}" y1="${Y(Math.max(1, m - ci))}" y2="${Y(Math.max(1, m - ci))}" stroke="#1b2430" stroke-width="2"/>`;
+        s += `<circle cx="${cx}" cy="${Y(m)}" r="7" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+        if (k === 1) s += `<text x="${cx + 12}" y="${Y(m) + 4}" fill="#1b2430" font-size="12" font-weight="600">${m.toFixed(2)}</text>`;
+      });
+      const cx = L + bw * (i + 0.5), lab = g.label.length > 22 ? g.label.slice(0, 21) + '…' : g.label;
+      s += `<text x="${cx}" y="${T + ph + 16}" text-anchor="end" transform="rotate(-35 ${cx} ${T + ph + 16})" fill="#1b2430">${esc(lab)}</text>`;
+    });
+    s += `<text x="${L}" y="20" fill="#1b2430" font-weight="600">${esc(title)}</text><text x="${L + pw}" y="20" text-anchor="end" fill="#5d6b7a" font-size="11">dot: mean opinion score · bar: 95% CI (n ≥ 3)</text>`;
+    if (k > 1) { let x = L; series.forEach((nm, j) => { s += `<rect x="${x}" y="31" width="12" height="12" rx="2" fill="${SERIES[j % SERIES.length]}"/><text x="${x + 17}" y="41" fill="#1b2430" font-size="12">${esc(nm)}</text>`; x += 30 + nm.length * 7; }); }
+    return s + '</svg>';
+  }
+  function acrCard(bid, rows) {
+    const title = rows[0].block_title || bid, id = `q_${bid}`;
+    const R = rows.filter((r) => !isNaN(num(r.rating)));
+    const maxV = Math.max(5, ...R.map((r) => num(r.rating)));
+    const labelsBy = {}; R.forEach((r) => { if (r.rating_label) labelsBy[num(r.rating)] = r.rating_label; });
+    const labels = Array.from({ length: maxV }, (_, i) => labelsBy[i + 1] || ['Bad', 'Poor', 'Fair', 'Good', 'Excellent'][i] || String(i + 1));
+    const info = {}; R.forEach((r) => { info[r.condition_id] = info[r.condition_id] || r; });
+    const roleOrder = { hidden_reference: 0, condition: 1, anchor: 2, anchor_mid: 3, anchor_low: 4 };
+    const conds = Object.keys(info).map((c) => ({ id: c, label: info[c].condition_label || c, role: info[c].role || 'condition', values: R.filter((r) => r.condition_id === c).map((r) => num(r.rating)) }))
+      .sort((a, b) => (roleOrder[a.role] ?? 1) - (roleOrder[b.role] ?? 1) || S.mean(b.values) - S.mean(a.values));
+    const people = [...new Set(R.map((r) => r.session_id))];
+    const series = GROUP ? [...new Set(R.map(groupOf))].sort() : ['All'];
+    const plot = mosPlot(conds.map((c) => ({ ...c, vals: series.map((g) => R.filter((r) => r.condition_id === c.id && (!GROUP || groupOf(r) === g)).map((r) => num(r.rating))) })), `${title}: mean opinion scores${GROUP ? `, by ${colName(GROUP)}` : ''}`, series, labels);
+    // each listener's mean score per condition: one value per listener, so repeats and multiple clips don't inflate the tests
+    const pmean = (sid, c) => { const v = R.filter((r) => r.session_id === sid && r.condition_id === c).map((r) => num(r.rating)); return v.length ? S.mean(v) : undefined; };
+    const order = conds.map((c) => c.id), complete = people.map((s) => order.map((c) => pmean(s, c))).filter((v) => v.every((x) => x !== undefined));
+    let statsHtml = '', fr = null, pairs = [], wx = [], adj = [];
+    if (complete.length >= 2 && order.length >= 2) {
+      fr = S.friedman(complete);
+      for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) pairs.push([i, j]);
+      wx = pairs.map(([i, j]) => S.wilcoxon(complete.map((v) => v[i]), complete.map((v) => v[j])));
+      adj = S.holm(wx.map((w) => w.p));
+      statsHtml = `<p><b>Friedman test</b> (each listener's mean score per condition): &chi;&sup2;(${fr.df}) = ${fr.chi2.toFixed(2)}, ${pEq(fr.p)}, n = ${fr.n} listeners${people.length > fr.n ? `; ${people.length - fr.n} who didn't rate every condition left out` : ''}.</p>
+        <details><summary>Pairwise comparisons (Wilcoxon signed-rank, Holm-corrected)</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Comparison</th><th>n</th><th>W+</th><th>z</th><th>p</th><th>p (Holm)</th></tr></thead><tbody>
+        ${pairs.map(([i, j], k) => `<tr><td>${esc(conds[i].label)} vs ${esc(conds[j].label)}</td><td>${wx[k].n}</td><td>${wx[k].W}</td><td>${wx[k].z.toFixed(2)}</td><td>${pfmt(wx[k].p)}${wx[k].exact ? '' : '*'}</td><td class="${adj[k] < 0.05 ? 'sig' : ''}">${pfmt(adj[k])}</td></tr>`).join('')}
+        </tbody></table></div><p class="muted small">* normal approximation (ties, or n &gt; 30). Otherwise exact.</p></details>`;
+    } else statsHtml = '<p class="muted">Not enough complete data yet for the significance tests.</p>';
+    let groupHtml = '', groupSig = [];
+    if (GROUP && series.length >= 2) {
+      const kw = conds.map((c) => ({ c, per: series.map((g) => people.filter((s) => groupOf(R.find((r) => r.session_id === s)) === g).map((s) => pmean(s, c.id)).filter((v) => v !== undefined)) })).map((x) => ({ ...x, t: S.kruskal(x.per) }));
+      const kadj = S.holm(kw.map((x) => (isNaN(x.t.p) ? 1 : x.t.p)));
+      groupSig = kw.filter((x, k) => kadj[k] < 0.05).map((x) => x.c.label);
+      groupHtml = `<details open><summary>Groups compared: <b>${esc(colName(GROUP))}</b> (Kruskal-Wallis on each listener's mean score)</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Condition</th>${series.map((g) => `<th>${esc(g)}<br><span class="muted">MOS (n)</span></th>`).join('')}<th>H</th><th>p</th><th>p (Holm)</th></tr></thead><tbody>
+        ${kw.map((x, k) => `<tr><td>${esc(x.c.label)}</td>${x.per.map((v) => `<td>${v.length ? S.mean(v).toFixed(2) : '–'} (${v.length})</td>`).join('')}<td>${isNaN(x.t.H) ? '–' : x.t.H.toFixed(2)}</td><td>${pfmt(x.t.p)}</td><td class="${kadj[k] < 0.05 ? 'sig' : ''}">${pfmt(kadj[k])}</td></tr>`).join('')}
+        </tbody></table></div></details>`;
+    }
+    const items = [...new Set(R.map((r) => r.trial_title || ''))].filter(Boolean);
+    const itemHtml = items.length > 1 ? `<details><summary>Each clip separately</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Clip</th>${conds.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>
+      ${items.map((it) => `<tr><td>${esc(it)}</td>${conds.map((c) => { const v = R.filter((r) => (r.trial_title || '') === it && r.condition_id === c.id).map((r) => num(r.rating)); return `<td>${v.length ? S.mean(v).toFixed(2) : '–'}</td>`; }).join('')}</tr>`).join('')}
+      </tbody></table></div></details>` : '';
+    const summary = conds.map((g) => ({ condition_id: g.id, label: g.label, role: g.role, n: g.values.length, MOS: S.mean(g.values), ci95: S.ci(g.values), sd: S.sd(g.values), median: S.quantile(g.values, 0.5) }));
+    let rep = `${people.length} listener${people.length === 1 ? '' : 's'} rated the quality of ${new Set(R.map((r) => r.trial_id)).size} clips in "${title}" on a ${labels.length}-point Absolute Category Rating scale (ITU-T P.800), from 1 (${labels[0]}) to ${labels.length} (${labels[labels.length - 1]}). `;
+    rep += `Mean opinion scores (with 95% confidence intervals) were: ${list(summary.map((s) => `${s.label} ${s.MOS.toFixed(2)} (±${isNaN(s.ci95) ? '–' : s.ci95.toFixed(2)})`))}. `;
+    if (fr) {
+      rep += `A Friedman test on each listener's mean score per condition showed ${fr.p < 0.05 ? 'a significant' : 'no significant'} effect of condition, χ²(${fr.df}) = ${fr.chi2.toFixed(2)}, ${pEq(fr.p)}. `;
+      const sig = adj.filter((p) => p < 0.05).length, non = pairs.map(([i, j], k) => [conds[i].label, conds[j].label, adj[k]]).filter((x) => x[2] >= 0.05);
+      rep += `Pairwise Wilcoxon signed-rank tests with Holm correction found significant differences between ${sig} of ${pairs.length} pairs of conditions`;
+      rep += non.length && non.length <= 6 ? `; these pairs did not differ significantly: ${list(non.map(([a, b, p]) => `${a} and ${b} (${pEq(p)})`))}. ` : '. ';
+    }
+    if (GROUP && series.length >= 2) rep += groupSig.length ? `Comparing listeners by ${colName(GROUP)}, scores differed significantly between groups (Kruskal-Wallis, Holm-corrected) for ${list(groupSig)}. ` : `Comparing listeners by ${colName(GROUP)}, no condition differed significantly between groups (Kruskal-Wallis, Holm-corrected). `;
+    rep += CITE;
+    store2[id] = { svg: plot, tidy: R, summary, name: `mos_${bid}`, report: rep };
+    return `<div class="card"><h2>MOS: ${esc(title)}</h2><p class="small muted">${people.length} participants · ${conds.length} conditions · ${R.length} ratings</p>
+      <div id="${id}">${plot}</div>${tools(id)}
+      <div class="table-wrap"><table class="stats"><thead><tr><th>Condition</th><th>Role</th><th>Ratings</th><th>MOS</th><th>95% CI</th><th>SD</th><th>Median</th></tr></thead><tbody>
+      ${summary.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.role)}</td><td>${s.n}</td><td>${s.MOS.toFixed(2)}</td><td>&plusmn; ${isNaN(s.ci95) ? '–' : s.ci95.toFixed(2)}</td><td>${isNaN(s.sd) ? '–' : s.sd.toFixed(2)}</td><td>${s.median}</td></tr>`).join('')}
+      </tbody></table></div>${statsHtml}${groupHtml}${itemHtml}${reportBox(id, rep)}</div>`;
+  }
+
   /* ================================================================== R script */
   const rq = (s) => JSON.stringify(String(s));
   function rScript() {
@@ -445,6 +526,7 @@
       '# (Small differences from the web page are possible where R uses exact p-values and the page uses an approximation.)',
       '',
       'd <- read.csv("results.csv", stringsAsFactors = FALSE, check.names = FALSE)',
+      'ci95 <- function(x) qt(0.975, length(x) - 1) * sd(x) / sqrt(length(x))',
       `cat("Participants:", length(unique(d$session_id)), "\\n")`, '',
     ];
     const g = GROUP ? '`' + GROUP + '`' : null;
@@ -468,6 +550,19 @@
         if (g) lines.push(`# Groups (${colName(GROUP)}): Kruskal-Wallis on each participant's mean rating, per condition`,
           `pm <- aggregate(rating ~ session_id + condition_label + ${g}, data = m, FUN = mean)`,
           'for (cnd in unique(pm$condition_label)) {', '  cat("\\n", cnd, "\\n")', `  print(kruskal.test(rating ~ ${g}, data = subset(pm, condition_label == cnd)))`, '}');
+      } else if (b.type === 'acr') {
+        lines.push(`q <- subset(d, block_id == ${rq(b.id)} & !is.na(rating))`,
+          'print(aggregate(rating ~ condition_label, data = q, FUN = function(x) round(c(n = length(x), MOS = mean(x), ci95 = ci95(x)), 2)))',
+          '# Friedman test on each listener\'s mean score per condition (listeners who rated every condition)',
+          'pm <- aggregate(rating ~ session_id + condition_id, data = q, FUN = mean)',
+          'k <- length(unique(pm$condition_id))',
+          'pc <- pm[pm$session_id %in% names(which(table(pm$session_id) == k)), ]',
+          'pc <- pc[order(pc$session_id, pc$condition_id), ]',
+          'print(friedman.test(rating ~ condition_id | session_id, data = pc))',
+          'print(pairwise.wilcox.test(pc$rating, pc$condition_id, paired = TRUE, p.adjust.method = "holm"))');
+        if (g) lines.push(`# Groups (${colName(GROUP)}): Kruskal-Wallis on each listener's mean score, per condition`,
+          `pg <- aggregate(rating ~ session_id + condition_label + ${g}, data = q, FUN = mean)`,
+          'for (cnd in unique(pg$condition_label)) {', '  cat("\\n", cnd, "\\n")', `  print(kruskal.test(rating ~ ${g}, data = subset(pg, condition_label == cnd)))`, '}');
       } else if (b.type === 'ab') {
         lines.push(`a <- subset(d, block_id == ${rq(b.id)})`, 'for (t in unique(a$trial_id)) {', '  x <- subset(a, trial_id == t)',
           '  n1 <- sum(x$choice == "a"); n2 <- sum(x$choice == "b")',

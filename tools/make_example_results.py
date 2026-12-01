@@ -39,6 +39,11 @@ for p in range(1, 13):
             x = random.choice('ab'); ok = random.random() < (skill if btype == 'abx' else min(0.98, skill + 0.2))
             rows.append(dict(base, block_id=blk, block_type=btype, block_title=title, practice=0, trial_id=f'{pair[0]}_vs_{pair[2]}', presentation=k + 1, repeat=k + 1,
                              a_id=pair[0], a_label=pair[1], b_id=pair[2], b_label=pair[3], x_is=x, answer=x if ok else ('b' if x == 'a' else 'a'), correct=int(ok)))
+    for k, (cid, lab, mu) in enumerate(random.sample([('reference', 'Reference', 4.6), ('mp3_128', 'MP3 128 kbit/s', 4.2), ('mp3_64', 'MP3 64 kbit/s', 3.4), ('mp3_32', 'MP3 32 kbit/s', 2.1)], 4)):
+        r = max(1, min(5, round(random.gauss(mu, 0.7))))
+        rows.append(dict(base, block_id='mos', block_type='acr', block_title='Part 5: Rate the quality (MOS)', practice=0, trial_id={'reference': 't1', 'mp3_128': 't2', 'mp3_64': 't3', 'mp3_32': 't4'}[cid], trial_title='demo',
+                         presentation=k + 1, repeat=1, condition_id=cid, condition_label=lab, role='hidden_reference' if cid == 'reference' else 'condition',
+                         rating=r, rating_label=['Bad', 'Poor', 'Fair', 'Good', 'Excellent'][r - 1], plays=1))
 os.makedirs('examples', exist_ok=True)
 keys = list(dict.fromkeys(k for r in rows for k in r))
 with open('examples/example-results.csv', 'w', newline='', encoding='utf-8') as fh:

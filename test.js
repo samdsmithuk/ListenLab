@@ -194,11 +194,12 @@
 
   /* ================================================================== config */
   let CFG = null;
-  const TYPES = { mushra: 'MUSHRA', ab: 'A/B preference', abx: 'ABX', axb: 'AXB' };
+  const TYPES = { mushra: 'MUSHRA', ab: 'A/B preference', abx: 'ABX', axb: 'AXB', acr: 'Quality rating (MOS)' };
+  const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   function validate(c) {
     const out = [];
     if (!c || typeof c !== 'object') return ['config.json is empty.'];
-    if (!Array.isArray(c.blocks) || !c.blocks.length) out.push('There are no test blocks (add a MUSHRA, A/B, ABX or AXB block in the builder).');
+    if (!Array.isArray(c.blocks) || !c.blocks.length) out.push('There are no test blocks (add a MUSHRA, A/B, ABX, AXB or MOS block in the builder).');
     (c.blocks || []).forEach((b, i) => {
       const where = `Block ${i + 1}${b.title ? ` ("${b.title}")` : ''}`;
       if (!TYPES[b.type]) out.push(`${where}: unknown type "${b.type}".`);
@@ -207,7 +208,7 @@
         if (b.type === 'mushra') {
           if (!t.reference) out.push(`${where}, trial ${j + 1}: no reference file.`);
           if (!Array.isArray(t.conditions) || !t.conditions.length) out.push(`${where}, trial ${j + 1}: no conditions.`);
-        } else if (!t.a || !t.a.file || !t.b || !t.b.file) out.push(`${where}, trial ${j + 1}: needs both an A and a B file.`);
+        } else if (b.type === 'acr') { if (!t.file) out.push(`${where}, trial ${j + 1}: no file.`); } else if (!t.a || !t.a.file || !t.b || !t.b.file) out.push(`${where}, trial ${j + 1}: needs both an A and a B file.`);
       });
     });
     return out;
@@ -221,6 +222,7 @@
       b.trials.forEach((t, j) => {
         t.id = t.id || `t${j + 1}`;
         if (b.type === 'mushra') t.conditions.forEach((cd, k) => { cd.id = cd.id || `c${k + 1}`; cd.label = cd.label || cd.id; });
+        else if (b.type === 'acr') { t.condition_id = t.condition_id || slugify(t.condition_label) || t.id; t.condition_label = t.condition_label || t.condition_id; }
         else ['a', 'b'].forEach((s) => { t[s].id = t[s].id || s; t[s].label = t[s].label || t[s].id; });
       });
     });
@@ -286,6 +288,11 @@
     if (b.type === 'mushra') {
       const t = b.trials.map((_, ti) => ({ ti }));
       return b.randomiseTrials === false ? t : shuffle(t);
+    }
+    if (b.type === 'acr') {   // each clip once per repeat; with repeats, every clip is heard once before any is repeated
+      const reps = Math.max(1, +b.repeats || 1), out = [];
+      for (let r = 0; r < reps; r++) { const round = b.trials.map((_, ti) => ({ ti, r })); out.push(...(b.randomiseTrials === false ? round : shuffle(round))); }
+      return out;
     }
     const reps = Math.max(1, +b.repeats || 1), out = [];
     b.trials.forEach((_, ti) => {
@@ -536,6 +543,7 @@
     ab: 'Press <b>Play</b>, then click <b>A</b> and <b>B</b> to switch between them as often as you like. Drag across the waveform to loop a short section.',
     abx: 'Press <b>Play</b>, then click <b>A</b>, <b>B</b> and <b>X</b> to switch between them as often as you like. Drag across the waveform to loop a short section.',
     axb: 'Press <b>Play A, X, B</b> to hear the three clips in order. You can play the sequence again, or click a single clip to hear just that one.',
+    acr: 'You will hear one clip at a time. Press <b>Play</b>, listen to the whole clip, then choose the rating that best describes its quality.',
   };
   function runBlock() {
     if (S.pos.b >= S.plan.length) { nextStage(); return; }
@@ -573,13 +581,13 @@
   }
   function runTrial() {
     const b = block(), it = S.plan[S.pos.b].items[S.pos.t];
-    (b.type === 'mushra' ? runMushra : runPair)(b, it).catch((e) => audioError(e, runTrial));
+    (b.type === 'mushra' ? runMushra : b.type === 'acr' ? runAcr : runPair)(b, it).catch((e) => audioError(e, runTrial));
   }
   function prefetchNext() {
     const p = S.plan[S.pos.b], nxt = p.items[S.pos.t + 1] ? { b: block(), it: p.items[S.pos.t + 1] } : S.plan[S.pos.b + 1] ? { b: CFG.blocks[S.plan[S.pos.b + 1].bi], it: S.plan[S.pos.b + 1].items[0] } : null;
     if (!nxt) return;
     const t = nxt.b.trials[nxt.it.ti];
-    prefetch(nxt.b.type === 'mushra' ? [t.reference, ...t.conditions.map((c) => c.file)] : [t.a.file, t.b.file]);
+    prefetch(nxt.b.type === 'mushra' ? [t.reference, ...t.conditions.map((c) => c.file)] : nxt.b.type === 'acr' ? [t.file] : [t.a.file, t.b.file]);
   }
 
   /* ------------------------------------------------------------------ transport (shared) */
@@ -806,6 +814,60 @@
     P = null; onSelectHook = null; trialDone([row]);
   });
 
+  /* ------------------------------------------------------------------ ACR / MOS (ITU-T P.800) */
+  const ACR_SCALE = ['Bad', 'Poor', 'Fair', 'Good', 'Excellent'];   // 1 .. 5
+  let Q = null;
+  async function runAcr(b, it) {
+    const t = b.trials[it.ti], scale = Array.isArray(b.scale) && b.scale.length >= 2 ? b.scale : ACR_SCALE;
+    const [buf] = await loadSet([t.file], 'the next clip');
+    engine.load([buf], 0, [gainOf(t)]);
+    Q = { b, it, t, scale, plays: 0, heard: b.listenFirst === false, rating: null, start: performance.now(), playing: false, t0: 0, dur: 0 };
+    const nT = S.plan[S.pos.b].items.length;
+    $('#r-eyebrow').textContent = `${b.title || TYPES.acr} · clip ${S.pos.t + 1} of ${nT}`;
+    $('#r-title').textContent = b.question || 'How would you rate the quality of this recording?';
+    $('#r-help').innerHTML = b.allowReplay === false ? 'Press <b>Play</b> to hear the clip. It plays once, so listen carefully. Then choose a rating.'
+      : 'Press <b>Play</b> to hear the clip, then choose the rating that fits best. You can play it again if you need to.';
+    $('#r-ratings').innerHTML = scale.map((lab, k) => ({ lab, v: k + 1 })).reverse()
+      .map(({ lab, v }) => `<button class="rate-btn" data-v="${v}" disabled><span class="rv">${v}</span>${esc(lab)}</button>`).join('');
+    $('#r-next').textContent = S.pos.t + 1 < nT ? 'Next' : S.pos.b + 1 < S.plan.length ? 'Next part' : 'Finish';
+    $('#r-play').disabled = false; $('#r-play').innerHTML = '&#9654; Play';
+    $('#r-bar').style.width = '0%';
+    qTodo(); show('acr'); prefetchNext();
+  }
+  function qPlay() {
+    if (!Q || Q.playing) return;
+    if (Q.b.allowReplay === false && Q.plays > 0) return;
+    audio();
+    const seq = engine.playSequence([0], 0, Q.b.maxDuration), mine = Q;
+    Q.plays++; Q.playing = true; Q.t0 = seq.t0; Q.dur = seq.seg;
+    $('#r-play').disabled = true; $('#r-play').textContent = 'Playing…';
+    setTimeout(() => {      // a timer, not animation frames, so slow or background tabs can't get stuck
+      if (Q !== mine) return;
+      Q.playing = false; Q.heard = true; $('#r-bar').style.width = '100%';
+      const again = Q.b.allowReplay !== false;
+      $('#r-play').disabled = !again; $('#r-play').innerHTML = again ? '&#8635; Play again' : 'Played';
+      qTodo();
+    }, (seq.t0 - engine.ctx.currentTime + seq.seg) * 1000 + 80);
+  }
+  function qTodo() {
+    const can = Q.heard;
+    $$('#r-ratings button').forEach((b) => { b.disabled = !can; b.classList.toggle('chosen', +b.dataset.v === Q.rating); });
+    $('#r-todo').textContent = !can ? 'Play the clip first' : Q.rating ? 'Ready' : 'Choose a rating';
+    $('#r-todo').classList.toggle('ready', !!Q.rating && can);
+    $('#r-next').disabled = !(Q.rating && can);
+  }
+  $('#r-play').addEventListener('click', qPlay);
+  $('#r-ratings').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; Q.rating = +b.dataset.v; qTodo(); });
+  $('#r-next').addEventListener('click', () => {
+    engine.pause();
+    const { b, it, t, scale } = Q;
+    const row = baseRow(b, it, {
+      condition_id: t.condition_id, condition_label: t.condition_label, role: t.role || 'condition', file: t.file,
+      rating: Q.rating, rating_label: scale[Q.rating - 1], plays: Q.plays, trial_s: Math.round((performance.now() - Q.start) / 100) / 10,
+    });
+    Q = null; trialDone([row]);
+  });
+
   /* ------------------------------------------------------------------ keyboard + animation loop */
   document.addEventListener('keydown', (e) => {
     const tag = (e.target.tagName || '').toLowerCase();
@@ -821,6 +883,9 @@
         e.preventDefault(); const ci = M.order[M.sel - 1], s = $(`.score[data-ci="${ci}"]`);
         if (s && !s.classList.contains('disabled')) mSetScore(ci, (M.ratings[ci] ?? 0) + (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1));
       }
+    } else if (!$('#acr').hidden && Q) {
+      if (e.code === 'Space') { e.preventDefault(); qPlay(); return; }
+      const v = +e.key; if (v >= 1 && v <= Q.scale.length && Q.heard) { Q.rating = v; qTodo(); }
     } else if (!$('#pair').hidden && P) {
       if (e.code === 'Space') { e.preventDefault(); P.type === 'axb' ? $('#p-seq-play').click() : togglePlay(); return; }
       const i = P.slots.findIndex((s) => s.name === e.key.toUpperCase());
@@ -836,6 +901,8 @@
     if (M && !$('#mushra').hidden) {
       if (engine.playing && M.sel > 0) M.listen[M.order[M.sel - 1]] += dt;
       $('.t-time', transport).textContent = `${fmt(engine.position())} / ${fmt(engine.duration)}`; drawWave();
+    } else if (Q && !$('#acr').hidden && Q.playing) {
+      $('#r-bar').style.width = `${Math.round(100 * Math.min(1, Math.max(0, (engine.ctx.currentTime - Q.t0) / Q.dur)))}%`;
     } else if (P && !$('#pair').hidden) {
       if (P.type === 'axb') {
         const st = engine.seqStep();
@@ -851,7 +918,7 @@
   const FIRST_COLS = ['timestamp', 'test_id', 'session_id', 'participant_id', 'block_id', 'block_type', 'block_title', 'practice', 'trial_id', 'trial_title', 'presentation', 'repeat',
     'condition_id', 'condition_label', 'role', 'file', 'rating', 'position', 'plays', 'listen_s', 'reference_plays',
     'a_id', 'a_label', 'a_file', 'b_id', 'b_label', 'b_file', 'shown_as_a', 'choice', 'choice_id', 'choice_label', 'x_is', 'first', 'answer', 'correct',
-    'plays_a', 'plays_b', 'plays_x', 'sequence_plays', 'trial_s', 'comment'];
+    'plays_a', 'plays_b', 'plays_x', 'sequence_plays', 'rating_label', 'trial_s', 'comment'];
   function toCSV(rows) {
     const keys = [...FIRST_COLS.filter((k) => rows.some((r) => k in r)), ...[...new Set(rows.flatMap(Object.keys))].filter((k) => !FIRST_COLS.includes(k))];
     const q = (v) => { v = v === undefined || v === null ? '' : String(v); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
@@ -877,20 +944,36 @@
     };
     show('finish');
     const r = CFG.researcher;
-    if (PREVIEW) { msg.innerHTML = '<b>Preview:</b> nothing was saved. You can download the answers to check the results file.'; dl.hidden = false; return; }
+    // where to send people next (Prolific, SONA...): {pid} = participant ID, {code} = participant code
+    const nextUrl = String((S.session.screened_out ? CFG.screenOutUrl : CFG.finishUrl) || '').trim();
+    const link = nextUrl ? nextUrl.replace(/\{pid\}/g, encodeURIComponent(S.session.participant_id || S.session.session_id)).replace(/\{code\}/g, encodeURIComponent(S.session.session_id)) : '';
+    const cont = $('#f-continue'), cmsg = $('#f-continue-msg');
+    const offer = (auto) => {
+      if (!/^https?:\/\//.test(link)) return;
+      cont.href = link; cont.hidden = false;
+      if (!auto) return;
+      let n = 5; cmsg.hidden = false;
+      const tick = () => { cmsg.textContent = `Taking you back in ${n} second${n === 1 ? '' : 's'}… (or press Continue)`; if (n-- <= 0) location.href = link; else setTimeout(tick, 1000); };
+      tick();
+    };
+    if (PREVIEW) {
+      msg.innerHTML = '<b>Preview:</b> nothing was saved. You can download the answers to check the results file.' + (link ? ` At the end of the real test, participants are sent to: <code>${esc(link)}</code>` : '');
+      dl.hidden = false; return;
+    }
     if (!endpoint()) {
       msg.innerHTML = `<b>Please download your answers and send the file to ${esc(r.name || 'the researcher')}${r.email ? ` (<a href="mailto:${esc(r.email)}?subject=${encodeURIComponent(CFG.title + ' results')}">${esc(r.email)}</a>)` : ''}.</b> They are not saved anywhere else.`;
-      dl.hidden = false; dl.classList.add('primary'); return;
+      dl.hidden = false; dl.classList.add('primary'); offer(false); return;
     }
     enqueue({ kind: 'session', session: S.session });
     finishSave();
     async function finishSave() {
       retry.hidden = true; msg.textContent = 'Saving your answers…';
       const ok = await flush();
-      if (ok) { msg.innerHTML = '&#10003; Your answers have been saved. You can close this page.'; dl.hidden = !allowDl; store.del(KEY()); }
+      if (ok) { msg.innerHTML = link ? '&#10003; Your answers have been saved.' : '&#10003; Your answers have been saved. You can close this page.'; dl.hidden = !allowDl; store.del(KEY()); offer(true); }
       else {
         msg.innerHTML = `<b>Your answers could not be saved just now.</b> Please try again${allowDl ? `, or download them and email the file to ${esc(r.name || 'the researcher')}${r.email ? ` (<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>)` : ''}` : ''}. Your answers are kept in this browser and will be sent next time you open the test.`;
         retry.hidden = false; dl.hidden = !allowDl;
+        if (link) { offer(false); cmsg.hidden = false; cmsg.textContent = 'You can still press Continue, but please try saving first.'; }
       }
     }
   }

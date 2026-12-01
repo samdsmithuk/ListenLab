@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 (2026-12-01)
+
+- **New test type: MOS** (ITU-T P.800 Absolute Category Rating). Rate one clip at a time from Bad to Excellent. Analysis gives mean opinion
+  scores with 95% CIs, Friedman and Wilcoxon tests on each listener's mean score, group comparisons, a per-clip table, report text and R code.
+  The demo test has a short MOS part.
+- **Starter templates** in the builder: Compare quality (MUSHRA), Can people hear a difference? (ABX), Which do people prefer? (A/B),
+  Rate speech or audio quality (MOS).
+- **Fill in from file names:** `piano_ref.wav`, `piano_codecA.wav`… make every trial of a part at once. **Make ITU anchors for every trial** for MUSHRA.
+  Generated anchors are now named after the clip (`piano_anchor-3k5.wav`, `piano_anchor-7k.wav`).
+- **End-of-test link** for Prolific, SONA and similar, with `{pid}` and `{code}`, and an optional second link for people the headphone check stops.
+- **Automated checks** on every commit (GitLab CI) and in the browser (`tests/index.html`): statistics against SciPy and R, code syntax,
+  `config.json` and its audio files, and the Google Sheet script. The statistics now live in `stats.js`.
+
 ## 1.2.0 (2026-12-01)
 
 - **Read results straight from the Google Sheet** on the analysis page, protected by a password (`READ_KEY`) that only the researcher knows.

@@ -41,9 +41,10 @@
     mushra: { title: 'Audio quality', instructions: 'Rate how close each version sounds to the Reference, from 0 (bad) to 100 (excellent: you cannot hear a difference). One of the versions is the Reference itself, hidden, so give at least one version 100.', hiddenReference: true, requireOne100: true, listenFirst: true, randomiseTrials: true, matchLoudness: false, practice: false },
     ab: { title: 'Which do you prefer?', instructions: 'You will hear two versions, A and B. Switch between them as often as you like, then choose the one you prefer.', question: 'Which version do you prefer?', allowNoPreference: false, repeats: 2, listenFirst: true, randomiseTrials: true, matchLoudness: false, practice: false },
     abx: { title: 'Can you hear a difference?', instructions: 'A and B are two different versions. X is the same as one of them. Listen to all three, then say whether X is A or B. If you can\'t tell, make your best guess.', question: 'Is X the same as A or B?', repeats: 10, listenFirst: true, randomiseTrials: true, matchLoudness: false, practice: false },
+    acr: { title: 'Quality rating', instructions: 'You will hear a series of short recordings, one at a time. Rate the quality of each one, from Bad to Excellent. There are no right or wrong answers: we are interested in your opinion.', question: 'How would you rate the quality of this recording?', scale: ['Bad', 'Poor', 'Fair', 'Good', 'Excellent'], repeats: 1, allowReplay: true, listenFirst: true, maxDuration: null, randomiseTrials: true, matchLoudness: false, practice: false },
     axb: { title: 'Which one matches?', instructions: 'You will hear three clips in a row: A, then X, then B. Decide whether X sounds the same as A or the same as B.', question: 'Is X the same as A or B?', repeats: 10, gap: 0.5, maxDuration: null, randomiseTrials: true, matchLoudness: false, practice: false },
   };
-  const TYPE_NAME = { mushra: 'MUSHRA', ab: 'A/B preference', abx: 'ABX', axb: 'AXB' };
+  const TYPE_NAME = { mushra: 'MUSHRA', ab: 'A/B preference', abx: 'ABX', axb: 'AXB', acr: 'MOS (ACR)' };
   function normalise(c) {
     const d = blank();
     c = Object.assign({}, d, c);
@@ -183,12 +184,12 @@
     node.connect(oc.destination); s.start();
     return oc.startRendering();
   }
-  async function makeAnchors(b, t) {
+  async function makeAnchors(b, t, quiet = false) {
     const tr = cfg.blocks[b].trials[t], ref = lib.get(fileName(tr.reference));
-    if (!ref || !ref.buffer) { alert('Add the reference file to the Audio files list first, so the builder can make anchors from it.'); return; }
-    const base = stem(ref.name), made = [];
-    for (const [fc, tag, role, label] of [[3500, 'lp3k5', 'anchor_low', 'Low anchor (3.5 kHz low-pass)'], [7000, 'lp7k', 'anchor_mid', 'Mid anchor (7 kHz low-pass)']]) {
-      const name = `${base}_anchor_${tag}.wav`;
+    if (!ref || !ref.buffer) { if (!quiet) alert('Add the reference file to the Audio files list first, so the builder can make anchors from it.'); return; }
+    const base = splitName(ref.name).item, made = [];   // piano_ref.wav -> piano_anchor-3k5.wav, piano_anchor-7k.wav
+    for (const [fc, tag, role, label] of [[3500, '3k5', 'anchor_low', ANCHOR_LABEL.anchor_low], [7000, '7k', 'anchor_mid', ANCHOR_LABEL.anchor_mid]]) {
+      const name = `${base}_anchor-${tag}.wav`;
       if (!lib.has(name)) {
         const out = await lowpass(ref.buffer, fc), blob = encodeWav(out), f = new File([blob], name, { type: 'audio/wav' });
         f._generated = true; made.push(f);
@@ -196,7 +197,7 @@
       if (!tr.conditions.some((c) => fileName(c.file) === name)) tr.conditions.push({ id: uniqueId(tr.conditions, `anchor_${tag}`), file: `audio/${name}`, label, role });
     }
     if (made.length) addFiles(made);
-    save(); render();
+    if (!quiet) { save(); render(); }
   }
   // a minimal ZIP writer (no compression) for downloading generated files
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -231,6 +232,7 @@
     if (c.volumeCheck && c.volumeCheck.file) out.add(c.volumeCheck.file);
     (c.blocks || []).forEach((b) => (b.trials || []).forEach((t) => {
       if (b.type === 'mushra') { if (t.reference) out.add(t.reference); t.conditions.forEach((c) => c.file && out.add(c.file)); }
+      else if (b.type === 'acr') { if (t.file) out.add(t.file); }
       else ['a', 'b'].forEach((s) => t[s] && t[s].file && out.add(t[s].file));
     }));
     return out;
@@ -292,6 +294,12 @@
         ${t.conditions.length ? `<p class="muted small">${t.conditions.length + (b.hiddenReference ? 1 : 0)} versions on screen (BS.1534 suggests no more than 12).</p>` : ''}
         ${gainNote(b, t)}</div>`;
     }
+    if (b.type === 'acr') {
+      return `<div class="trial acr-trial"><b>${ti + 1}</b>
+        <label class="field">File<select data-path="${P}.file" data-kind="file" data-acr data-rerender>${fileOpts()}</select></label>
+        <label class="field">Condition <span class="muted">(clips with the same condition are averaged together)</span><input data-path="${P}.condition_label" placeholder="e.g. Codec A, 16 kbit/s"></label>
+        <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this clip">&times;</button>${gainNote(b, t)}</div>`;
+    }
     const side = (s, name) => `<div class="side"><label class="field">${name}<select data-path="${P}.${s}.file" data-kind="file" data-side="${s}" data-rerender>${fileOpts()}</select></label>
       <label class="field">Label <span class="muted">(for your results)</span><input data-path="${P}.${s}.label"></label></div>`;
     return `<div class="trial">${head}<div class="grid2">${side('a', b.type === 'ab' ? 'Version 1' : 'Stimulus A')}${side('b', b.type === 'ab' ? 'Version 2' : 'Stimulus B')}</div>
@@ -307,7 +315,13 @@
     const opt = (k, label, help = '') => `<label class="check"><input type="checkbox" data-path="${P}.${k}" data-kind="bool"${k === 'hiddenReference' ? ' data-rerender' : ''}${k === 'matchLoudness' ? ' data-rerender' : ''}> ${label}${help ? ` <span class="muted">${help}</span>` : ''}</label>`;
     let opts = '';
     if (ty === 'mushra') opts = opt('hiddenReference', 'Add a hidden reference', '(standard in MUSHRA)') + opt('requireOne100', 'Require at least one rating of 100') + opt('listenFirst', 'A slider unlocks only after its version has been played');
-    else {
+    else if (ty === 'acr') {
+      opts = `<div class="grid3"><label class="field">Question<input data-path="${P}.question"></label>
+        <label class="field">Repeats of each clip<input type="number" min="1" max="10" data-path="${P}.repeats" data-kind="number"></label>
+        <label class="field">Play only the first … seconds <span class="muted">(blank = all)</span><input type="number" step="0.5" min="0.5" data-path="${P}.maxDuration" data-kind="number"></label></div>
+        <label class="field">Rating scale <span class="muted">(one per line, from worst to best; scored 1, 2, 3…)</span><textarea data-path="${P}.scale" data-kind="lines" rows="5"></textarea></label>`;
+      opts += opt('allowReplay', 'Let people play each clip more than once', '(ITU-T P.800 plays each clip once; most online tests allow replays)') + opt('listenFirst', 'The rating unlocks only after the whole clip has played');
+    } else {
       opts = `<div class="grid3"><label class="field">Question<input data-path="${P}.question"></label>
         <label class="field">Repeats of each trial<input type="number" min="1" max="50" data-path="${P}.repeats" data-kind="number"></label>
         ${ty === 'axb' ? `<label class="field">Gap between clips (s)<input type="number" step="0.1" min="0" data-path="${P}.gap" data-kind="number"></label>
@@ -316,7 +330,8 @@
       if (ty !== 'axb') opts += opt('listenFirst', 'Every version must be played before answering');
       if (ty !== 'ab') opts += `<p class="muted small">With 10 repeats, a listener needs 9 or more correct for p &lt; 0.05 (one-sided binomial). More repeats give more power.</p>`;
     }
-    opts += opt('randomiseTrials', 'Shuffle the order of trials') + opt('matchLoudness', 'Match loudness within each trial', '(BS.1770: a gain is applied at playback so every version is as loud as the first. Usually right unless loudness is part of what you are testing)') +
+    opts += opt('randomiseTrials', ty === 'acr' ? 'Shuffle the order of the clips' : 'Shuffle the order of trials') +
+      opt('matchLoudness', ty === 'acr' ? 'Match the loudness of all the clips' : 'Match loudness within each trial', ty === 'acr' ? '(BS.1770: every clip is played at the median loudness of the clips in this part)' : '(BS.1770: a gain is applied at playback so every version is as loud as the first. Usually right unless loudness is part of what you are testing)') +
       opt('practice', 'This is a practice part', '(results are marked practice=1 and left out of the analysis)');
     return `<div class="block" data-type="${ty}">
       <div class="block-top"><span class="badge type-${ty}">${TYPE_NAME[ty]}</span><input class="title-in" data-path="${P}.title" placeholder="Part title">
@@ -324,8 +339,12 @@
       <label class="field">Instructions <span class="muted">(shown before this part starts)</span><textarea data-path="${P}.instructions" rows="3"></textarea></label>
       <div class="opts">${opts}</div>
       <div class="trials">${b.trials.map((t, ti) => trialHTML(b, i, t, ti)).join('')}</div>
-      <div class="actions"><button data-act="addTrial" data-b="${i}">+ Add a trial</button>
-        <span class="muted small">${ty === 'mushra' ? 'One trial per reference clip.' : 'One trial per pair of files; each is played "Repeats" times.'}</span></div>
+      <div class="actions"><button data-act="addTrial" data-b="${i}">+ Add ${ty === 'acr' ? 'a clip' : 'a trial'}</button>
+        <button data-act="fromNames" data-b="${i}" title="Name files like piano_ref.wav, piano_codecA.wav">Fill in from file names</button>
+        ${ty === 'mushra' ? `<button data-act="anchorsAll" data-b="${i}">Make ITU anchors for every trial</button>` : ''}
+        <span class="muted small">${ty === 'mushra' ? 'One trial per reference clip.' : ty === 'acr' ? 'One row per clip; each is rated "Repeats" times.' : 'One trial per pair of files; each is played "Repeats" times.'}</span></div>
+      <p class="muted small names-help">File names like <code>piano_ref.wav</code>, <code>piano_codecA.wav</code>, <code>drums_ref.wav</code>, <code>drums_codecA.wav</code>
+        make trials automatically: the part before the first <code>_</code> is the clip, the part after is the version, and <code>ref</code> marks the reference.</p>
     </div>`;
   }
   function renderBlocks() { $('#blocks').innerHTML = cfg.blocks.map(blockHTML).join('') || '<p class="muted small">No parts yet: add one below.</p>'; }
@@ -365,6 +384,10 @@
       o.id = slug(stem(v)) || el.dataset.side;
       if (!o.label || o._auto) { o.label = stem(v); o._auto = true; }
     }
+    if ('acr' in el.dataset && ev.type === 'change') {          // a MOS clip was chosen: suggest its condition from the file name
+      const t = getP(cfg, el.dataset.path.replace(/\.file$/, ''));
+      if (v && !t.condition_label) { const { version } = splitName(fileName(v)); t.condition_label = REF.test(version) ? 'Reference' : version; }
+    }
     if (/\.label$/.test(el.dataset.path) && ev.type === 'input') { const o = getP(cfg, el.dataset.path.replace(/\.label$/, '')); if (o) delete o._auto; }
     if (/^(questionnaire|postQuestionnaire)\.\d+\.label$/.test(el.dataset.path)) {   // keep the column name in step with the question until it's edited
       const q = getP(cfg, el.dataset.path.replace(/\.label$/, ''));
@@ -392,15 +415,18 @@
     else if (a === 'addBlock') {
       const ty = el.dataset.type, n = cfg.blocks.filter((b) => b.type === ty).length;
       const b = Object.assign({ type: ty, id: `${ty}${n ? n + 1 : ''}` }, clone(BLOCK_DEFAULTS[ty]), { trials: [] });
-      b.trials.push(ty === 'mushra' ? { id: 't1', title: '', reference: '', conditions: [] } : { id: 't1', title: '', a: { id: 'a', file: '', label: '' }, b: { id: 'b', file: '', label: '' } });
+      b.trials.push(newTrial(ty, 1));
       cfg.blocks.push(b);
     } else if (a === 'bUp' && i > 0) cfg.blocks.splice(i - 1, 0, cfg.blocks.splice(i, 1)[0]);
     else if (a === 'bDel') { if (!confirm('Remove this part and all its trials?')) return; cfg.blocks.splice(i, 1); }
     else if (a === 'addTrial') {
-      const b = cfg.blocks[bi], id = `t${b.trials.length + 1}`;
-      b.trials.push(b.type === 'mushra' ? { id, title: '', reference: '', conditions: [] } : { id, title: '', a: { id: 'a', file: '', label: '' }, b: { id: 'b', file: '', label: '' } });
+      const b = cfg.blocks[bi];
+      b.trials.push(newTrial(b.type, b.trials.length + 1));
     } else if (a === 'tDel') cfg.blocks[bi].trials.splice(ti, 1);
     else if (a === 'anchors') { el.disabled = true; el.textContent = 'Making anchors…'; await makeAnchors(bi, ti); return; }
+    else if (a === 'anchorsAll') { await anchorsForAll(bi, el); return; }
+    else if (a === 'fromNames') { fillFromNames(bi); return; }
+    else if (a === 'template') { applyTemplate(el.dataset.t); return; }
     else if (a === 'removeFile') { const e = lib.get(el.dataset.name); if (e && e.url) URL.revokeObjectURL(e.url); lib.delete(el.dataset.name); }
     else if (a === 'play') { playFile(el.dataset.name); return; }
     else return;
@@ -416,6 +442,11 @@
   /* ================================================================== loudness + export */
   function trialGains(b, t) {
     const L = (p) => { const e = lib.get(fileName(p)); return e && e.lufs != null ? e.lufs : null; };
+    if (b.type === 'acr') {
+      const all = b.trials.map((x) => L(x.file)).filter((v) => v != null).sort((x, y) => x - y);
+      const med = all.length ? (all.length % 2 ? all[(all.length - 1) / 2] : (all[all.length / 2 - 1] + all[all.length / 2]) / 2) : null;
+      return t.file ? [[fileName(t.file), med != null && L(t.file) != null ? med - L(t.file) : null]] : [];
+    }
     if (b.type === 'mushra') { const r = L(t.reference); return t.conditions.map((c) => [fileName(c.file), r != null && L(c.file) != null ? r - L(c.file) : null]); }
     const a = L(t.a.file), bb = L(t.b.file);
     return t.a.file && t.b.file ? [[fileName(t.b.file), a != null && bb != null ? a - bb : null]] : [];
@@ -428,6 +459,12 @@
       b.id = b.id || `block${bi + 1}`;
       b.trials.forEach((t, ti) => {
         t.id = t.id || `t${ti + 1}`;
+        if (b.type === 'acr') {
+          t.condition_id = slug(t.condition_label) || slug(stem(t.file)) || t.id;
+          delete t.gainDb;
+          if (b.matchLoudness) { const g = trialGains(b, t); if (g[0] && g[0][1] != null) t.gainDb = Math.round(g[0][1] * 10) / 10; }
+          return;
+        }
         const items = b.type === 'mushra' ? t.conditions : [t.a, t.b];
         items.forEach((x) => { delete x.gainDb; });
         delete t.referenceGainDb;
@@ -437,7 +474,7 @@
           else if (g[0] && g[0][1] != null) t.b.gainDb = Math.round(g[0][1] * 10) / 10;
         }
       });
-      if (b.type === 'axb' && !b.maxDuration) delete b.maxDuration;
+      if ((b.type === 'axb' || b.type === 'acr') && !b.maxDuration) delete b.maxDuration;
     });
     strip(c);
     return c;
@@ -465,17 +502,20 @@
       if (!b.trials.length) add('error', `${where}: has no trials.`);
       b.trials.forEach((t, ti) => {
         const w = `${where}, trial ${ti + 1}`;
-        const files = b.type === 'mushra' ? [t.reference, ...t.conditions.map((c) => c.file)] : [t.a.file, t.b.file];
+        const files = b.type === 'mushra' ? [t.reference, ...t.conditions.map((c) => c.file)] : b.type === 'acr' ? [t.file] : [t.a.file, t.b.file];
         if (b.type === 'mushra') {
           if (!t.reference) add('error', `${w}: choose a reference.`);
           if (!t.conditions.length) add('error', `${w}: tick at least one version to rate.`);
           if (t.conditions.length + (b.hiddenReference ? 1 : 0) > 12) add('warn', `${w}: ${t.conditions.length + (b.hiddenReference ? 1 : 0)} versions is a lot (BS.1534 suggests 12 at most).`);
           if (t.conditions.length && !t.conditions.some((c) => c.role === 'anchor_low')) add('info', `${w}: BS.1534-3 asks for a low anchor (3.5 kHz low-pass). Use "Make ITU anchors", or explain in your write-up why you left it out.`);
+        } else if (b.type === 'acr') {
+          if (!t.file) add('error', `${w}: choose a file.`);
+          if (!t.condition_label) add('warn', `${w}: give the clip a condition, so its ratings can be grouped (otherwise each file is its own condition).`);
         } else {
           if (!t.a.file || !t.b.file) add('error', `${w}: choose both files.`);
           else if (t.a.file === t.b.file) add('error', `${w}: A and B are the same file.`);
         }
-        const ref = info(files[0]);
+        const ref = b.type === 'acr' ? null : info(files[0]);
         files.filter(Boolean).forEach((f) => {
           const e = info(f);
           if (!e) { notAdded.add(fileName(f)); return; }
@@ -488,7 +528,9 @@
           if (g != null && e && e.peakDb + g > -0.1) add('warn', `${w}: matching loudness boosts ${n} by ${g.toFixed(1)} dB, which would clip (peak ${(e.peakDb + g).toFixed(1)} dBFS). Turn the reference down instead, or don't match loudness.`);
         });
       });
-      if (b.type !== 'mushra' && b.type !== 'ab' && (b.repeats || 1) < 8) add('info', `${where}: with only ${b.repeats || 1} repeats per pair, nobody can reach p < 0.05 on their own. 10 or more is usual.`);
+      if (b.type === 'acr' && new Set(b.trials.map((t) => t.condition_label || t.file)).size < 2) add('info', `${where}: all the clips have the same condition, so there is nothing to compare.`);
+      if (cfg.finishUrl && !/^https:\/\//.test(cfg.finishUrl)) add('warn', 'The end-of-test link should start with https://.');
+      if ((b.type === 'abx' || b.type === 'axb') && (b.repeats || 1) < 8) add('info', `${where}: with only ${b.repeats || 1} repeats per pair, nobody can reach p < 0.05 on their own. 10 or more is usual.`);
     });
     if (notAdded.size) add('info', `Not checked, because they aren't in the file list (step 1): ${[...notAdded].join(', ')}. That's fine if they are already in your project's audio folder.`);
     return out;
@@ -506,6 +548,102 @@
     $('#use-est').hidden = !cfg.blocks.length || cfg.duration === estimateText();
   }
 
+
+  /* ================================================================== starter templates */
+  const TEMPLATES = {
+    mushra: () => ({
+      title: 'Audio quality listening test', duration: 'about 20 minutes',
+      intro: 'Thank you for taking part. You will hear short audio clips, each in several versions, and rate how close each version sounds to the original.',
+      headphoneCheck: { enabled: true, required: false },
+      postQuestionnaire: [SUGGESTED_POST[0], SUGGESTED_POST[1]],
+      blocks: [newBlock('mushra', { title: 'Audio quality', matchLoudness: true })],
+    }),
+    abx: () => ({
+      title: 'Can you hear a difference?', duration: 'about 15 minutes',
+      intro: 'Thank you for taking part. You will hear pairs of short audio clips and say whether a third clip matches the first or the second. Some differences are very small, so just make your best guess when you are not sure.',
+      headphoneCheck: { enabled: true, required: false },
+      postQuestionnaire: [SUGGESTED_POST[0], SUGGESTED_POST[1]],
+      blocks: [newBlock('abx', { repeats: 16, matchLoudness: true })],
+    }),
+    ab: () => ({
+      title: 'Which version do you prefer?', duration: 'about 10 minutes',
+      intro: 'Thank you for taking part. You will hear two versions of short audio clips and choose the one you prefer. There are no right or wrong answers.',
+      headphoneCheck: { enabled: true, required: false },
+      postQuestionnaire: [SUGGESTED_POST[2]],
+      blocks: [newBlock('ab', { allowNoPreference: true, matchLoudness: true })],
+    }),
+    mos: () => ({
+      title: 'Speech quality listening test', duration: 'about 15 minutes',
+      intro: 'Thank you for taking part. You will hear a series of short recordings, one at a time, and rate the quality of each one.',
+      headphoneCheck: { enabled: true, required: false },
+      postQuestionnaire: [SUGGESTED_POST[2]],
+      blocks: [newBlock('acr', { matchLoudness: true })],
+    }),
+  };
+  function newBlock(ty, extra = {}) {
+    const b = Object.assign({ type: ty, id: ty }, clone(BLOCK_DEFAULTS[ty]), extra, { trials: [] });
+    b.trials.push(newTrial(ty, 1));
+    return b;
+  }
+  function newTrial(ty, n) {
+    const id = `t${n}`;
+    if (ty === 'mushra') return { id, title: '', reference: '', conditions: [] };
+    if (ty === 'acr') return { id, title: '', file: '', condition_label: '' };
+    return { id, title: '', a: { id: 'a', file: '', label: '' }, b: { id: 'b', file: '', label: '' } };
+  }
+  function applyTemplate(name) {
+    if (cfg.blocks.length && !confirm('Replace the parts, questions and texts in the builder with this template? Your details, Test ID and Google Sheet URL are kept.')) return;
+    const keep = { researcher: cfg.researcher, results: cfg.results, finishUrl: cfg.finishUrl, screenOutUrl: cfg.screenOutUrl };
+    const t = TEMPLATES[name]();
+    cfg = normalise(Object.assign(blank(), t, keep, { id: cfg.id && cfg.id !== 'my-listening-test' ? cfg.id : slug(t.title).replace(/_/g, '-') }));
+    save(); render();
+    $('#files-card').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  /* ================================================================== trials from file names */
+  // <item>_<version>.wav, e.g. piano_ref.wav, piano_codecA.wav, drums_ref.wav, drums_codecA.wav
+  const REF = /^(ref|reference|orig|original|source|clean|unprocessed)$/i;
+  function splitName(n) {
+    const s = stem(n), m = s.match(/^(.+?)[_-](.+)$/);
+    return m ? { item: m[1], version: m[2] } : { item: s, version: s };
+  }
+  const ANCHOR_LABEL = { anchor_low: 'Low anchor (3.5 kHz low-pass)', anchor_mid: 'Mid anchor (7 kHz low-pass)' };
+  function roleOf(version) { return /3k5|3\.5k|lp3/i.test(version) ? 'anchor_low' : /7k|lp7/i.test(version) ? 'anchor_mid' : /anchor/i.test(version) ? 'anchor' : 'condition'; }
+  function trialsFromNames(b) {
+    const names = libNames(), items = {};
+    names.forEach((n) => { const { item, version } = splitName(n); (items[item] = items[item] || []).push({ n, version }); });
+    const out = [], skipped = [];
+    Object.entries(items).forEach(([item, fs]) => {
+      const ref = fs.find((f) => REF.test(f.version)), others = fs.filter((f) => f !== ref);
+      if (b.type === 'acr') fs.forEach((f) => out.push({ title: item, file: `audio/${f.n}`, condition_label: REF.test(f.version) ? 'Reference' : f.version }));
+      else if (b.type === 'mushra') {
+        if (!ref || !others.length) { skipped.push(item); return; }
+        out.push({ title: item, reference: `audio/${ref.n}`, conditions: others.map((f) => { const role = roleOf(f.version); return { id: slug(f.version) || slug(f.n), file: `audio/${f.n}`, label: ANCHOR_LABEL[role] || f.version, role }; }) });
+      } else {
+        const pairs = ref ? others.map((f) => [ref, f]) : fs.flatMap((f, i) => fs.slice(i + 1).map((g) => [f, g]));
+        if (!pairs.length) { skipped.push(item); return; }
+        pairs.forEach(([x, y]) => out.push({ title: '', a: { id: slug(x.version) || 'a', file: `audio/${x.n}`, label: REF.test(x.version) ? 'Reference' : x.version }, b: { id: slug(y.version) || 'b', file: `audio/${y.n}`, label: y.version } }));
+      }
+    });
+    out.forEach((t, k) => { t.id = `t${k + 1}`; });
+    return { trials: out, skipped, nItems: Object.keys(items).length };
+  }
+  function fillFromNames(bi) {
+    const b = cfg.blocks[bi];
+    if (!libNames().length) { alert('Add your audio files in step 1 first.'); return; }
+    const { trials, skipped } = trialsFromNames(b);
+    if (!trials.length) { alert('No trials could be made. Name your files <item>_<version>.wav, and give the reference of each item the version name "ref", e.g. piano_ref.wav and piano_codecA.wav.'); return; }
+    const what = b.type === 'acr' ? `${trials.length} clips` : `${trials.length} trial${trials.length > 1 ? 's' : ''}`;
+    const msg = `Replace the trials in this part with ${what} made from your file names?` + (skipped.length ? `\n\nLeft out (no file named ..._ref, or nothing to compare): ${skipped.join(', ')}` : '');
+    if (!confirm(msg)) return;
+    b.trials = trials; save(); render();
+  }
+  async function anchorsForAll(bi, el) {
+    const b = cfg.blocks[bi]; el.disabled = true;
+    for (let ti = 0; ti < b.trials.length; ti++) { el.textContent = `Making anchors (${ti + 1} of ${b.trials.length})…`; if (b.trials[ti].reference) await makeAnchors(bi, ti, true); }
+    save(); render();
+  }
+
   /* ================================================================== duration estimate */
   // Rough rules of thumb: people loop short sections rather than playing long clips in full.
   function estimate() {
@@ -519,6 +657,7 @@
       sec += 20;
       b.trials.forEach((t) => {
         if (b.type === 'mushra') sec += 20 + 2.5 * d(t.reference) * (t.conditions.length + (b.hiddenReference ? 2 : 1));
+        else if (b.type === 'acr') sec += Math.max(1, b.repeats || 1) * (1.3 * Math.min(d(t.file), b.maxDuration || 1e9) + 6);
         else {
           const L = d(t.a.file), reps = Math.max(1, b.repeats || 1);
           const per = b.type === 'ab' ? 3 * L + 8 : b.type === 'abx' ? 4.5 * L + 8 : 1.3 * (3 * Math.min(L, b.maxDuration || 1e9) + 2 * (b.gap ?? 0.5)) + 6;

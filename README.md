@@ -8,7 +8,8 @@ Free to use under the [MIT licence](LICENSE). If you use it in your work, please
 - **The test** (`index.html`): what participants see. It has an information and consent page, a short questionnaire, a volume setting page,
   an optional headphone check, then your listening parts and a thank-you page. Switching between versions is seamless and stays in sync,
   so participants always compare the same moment. Progress is saved as they go, so a closed tab can carry on where it left off.
-- **The Test builder** (`builder.html`): set up your test with forms, not code. It checks your audio files (length, sample rate, peak level,
+- **The Test builder** (`builder.html`): set up your test with forms, not code. Start from a template, and let it make the trials from your
+  file names. It checks your audio files (length, sample rate, peak level,
   loudness), can make the ITU low-pass anchors for you, can match loudness, previews the whole test with the files on your computer, and tests
   the connection to your Sheet.
 - **The analysis page** (`analysis.html`): drop in your results and get plots, tables and statistics for every part of the test.
@@ -21,6 +22,7 @@ Supported test types:
 | **A/B** | Which do you prefer? | Preference between two versions |
 | **ABX** | A and B differ: is X the same as A or B? | Can people hear a difference at all? |
 | **AXB** | Hear A, X, B in turn: does X match A or B? | Like ABX, with a fixed listening order |
+| **MOS** (ITU-T P.800, ACR) | Rate one clip at a time from Bad (1) to Excellent (5) | Speech, TTS, telephony and codec quality; large numbers of clips |
 
 ---
 
@@ -99,18 +101,25 @@ Tips for the files:
 ## Step 3: Build your test
 
 1. Open **`https://<your-username>.gitlab.io/<project-name>/builder.html`**.
-2. Drag the same audio files onto **1. Audio files**. The builder checks them and warns you about anything odd (different lengths or sample rates,
+2. **Start from a template** (at the top of the builder): *Compare quality* (MUSHRA), *Can people hear a difference?* (ABX),
+   *Which do people prefer?* (A/B) or *Rate speech or audio quality* (MOS). It fills in sensible settings, instructions and questions.
+3. Drag the same audio files onto **1. Audio files**. The builder checks them and warns you about anything odd (different lengths or sample rates,
    clipping). Nothing is uploaded: this is only for checking and the preview.
-3. Fill in steps 2–5: your details, the consent text (match your approved information sheet), the questions before the test (and, if you like,
+4. Fill in steps 2–5: your details, the consent text (match your approved information sheet), the questions before the test (and, if you like,
    after it), and one or more listening parts. Under your details, the builder estimates how long the test takes: **Use this** copies it into
    "How long it takes". Pilot the test to check the estimate.
    - **MUSHRA:** one trial per reference clip. Tick the versions to rate. A hidden reference is added automatically. **Make ITU anchors** creates the
      3.5 kHz (low) and 7 kHz (mid) low-pass anchors from your reference. Download them with **Download the generated files** and upload them to `audio` too.
    - **A/B, ABX, AXB:** one trial per pair of files. Set **Repeats**. The test balances which version appears as A, and what X is, for you.
-4. Press **Preview the test** and take it from start to finish. The preview uses the files on your computer and sends nothing.
-5. Press **Copy config.json**. In your GitLab project, open **`config.json`** → **Edit** → **Edit single file**, select everything, paste,
+   - **MOS:** one row per clip, each with a *condition* (clips with the same condition are averaged together). Include a reference and a clearly
+     degraded condition, so listeners use the whole scale.
+   - **Fill in from file names** makes all the trials of a part at once. Name your files `<clip>_<version>.wav` and call each clip's reference
+     `ref`, e.g. `piano_ref.wav`, `piano_codecA.wav`, `piano_codecB.wav`, `drums_ref.wav`, `drums_codecA.wav`… For MUSHRA, **Make ITU anchors for
+     every trial** then adds the low and mid anchors to each one.
+5. Press **Preview the test** and take it from start to finish. The preview uses the files on your computer and sends nothing.
+6. Press **Copy config.json**. In your GitLab project, open **`config.json`** → **Edit** → **Edit single file**, select everything, paste,
    and click **Commit changes**.
-6. Wait for the site to rebuild (about a minute), open the builder **from your test's web address**, and press **Check the published site**
+7. Wait for the site to rebuild (about a minute), open the builder **from your test's web address**, and press **Check the published site**
    (in step 6 of the builder). It confirms the site has your latest `config.json` and that every audio file the test needs is there.
 
 Your work in the builder is saved in your browser, so you can come back to it later. **Load this project's config.json** reloads what is in GitLab.
@@ -129,7 +138,7 @@ This is where your results will go. It takes about five minutes, once.
    Click **Advanced → Go to … (unsafe)** → **Allow**. The script can only write to this one Sheet.
 6. Copy the **Web app URL**. It ends in `/exec`.
 7. In the Test builder, paste it into **5. Where the results go** and press **Test the connection**. You should see "Connected to your Sheet".
-   Then copy `config.json` into GitLab again (step 3.5).
+   Then copy `config.json` into GitLab again (step 3.6).
 
 **Optional, but a good idea:** lock the Sheet to your test. Near the top of the script, change `var TEST_ID = '';` to your Test ID from
 step 2 of the builder, e.g. `var TEST_ID = 'my-listening-test';`, then deploy a new version (see the notes below). The Sheet then rejects
@@ -161,7 +170,19 @@ Notes:
 2. Pilot it with two or three people (if your ethics approval allows this). Ask how long it took and whether anything was unclear.
 3. **Delete the pilot rows from both tabs of the Sheet** before the real participants start (keep the header row).
 4. Share the link: `https://<your-username>.gitlab.io/<project-name>/`.
-   If you give people ID codes (e.g. from Prolific), add `?pid=CODE` to the link and it is saved with their answers.
+   If you give people ID codes, add `?pid=CODE` to the link and it is saved with their answers.
+
+### Recruiting through Prolific, SONA or another site
+
+In the builder, under **5. Where the results go → At the end of the test**, paste the site's completion link. Participants are sent there
+(after a 5-second countdown, with a **Continue** button) once their answers are saved. In the link, `{pid}` is replaced by the participant's
+ID and `{code}` by their participant code.
+
+- **Prolific:** use your test's address as the study URL, and choose to record Prolific IDs with URL parameters. The test picks up
+  `PROLIFIC_PID` by itself. Paste Prolific's completion URL (`https://app.prolific.com/submissions/complete?cc=…`) as the link.
+- **SONA:** use `https://<your-username>.gitlab.io/<project-name>/?pid=%SURVEY_CODE%` as the study URL, and SONA's completion URL with
+  `survey_code={pid}` at the end as the link.
+- If you use the headphone check to stop people who fail it, you can give a second link for them (Prolific has a separate "screened out" code).
 
 Don't change your test once real participants have started. If you must, give it a new **Test ID** in the builder so the two versions can be told apart.
 
@@ -213,6 +234,18 @@ groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
 
 ---
 
+## Automated checks
+
+Every time you commit a change, GitLab runs a set of checks before it publishes your site:
+
+- your `config.json` is valid, and every audio file it uses is in the `audio` folder, with exactly the same name (capital letters matter on the web);
+- the Google Sheet script saves, rejects and reads data as it should;
+- the statistics on the analysis page still give the same answers as SciPy and R;
+- the code has no syntax errors.
+
+If a check fails, the pipeline shows an orange **!**, but your site is still published. To see what failed, open **Build → Pipelines → check**,
+or open `tests/index.html` on your site, which runs the same checks in your browser.
+
 ## Good practice
 
 - **MUSHRA (ITU-R BS.1534-3):** include the hidden reference and at least the low anchor (3.5 kHz low-pass). Keep to 12 or fewer versions per
@@ -221,6 +254,8 @@ groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
 - **Loudness:** listeners prefer louder versions. Unless loudness is what you're testing, tick **Match loudness within each trial**.
   The builder measures each file (ITU-R BS.1770 loudness) and applies a gain at playback.
 - **ABX / AXB:** with 10 repeats a listener needs 9 or more correct for p < 0.05. Use more repeats if the differences are small.
+- **MOS (ITU-T P.800):** keep clips short (often 4–10 s), include a reference and at least one clearly degraded condition, and present the clips
+  in a random order (the default). P.800 plays each clip once; most online tests allow replays, and the builder lets you choose.
 - **Headphones:** the headphone check (Woods et al., 2017) catches most people listening on loudspeakers. Decide in advance (and say in your
   report) whether you'll exclude those who fail it.
 - **Level:** browsers can't calibrate playback level. Use the volume setting page, and tell participants not to change the volume during the test.
@@ -234,7 +269,8 @@ groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
 | `participant_id` | The ID they typed, or `?pid=` from the link |
 | `block_id`, `block_type`, `block_title` | Which part of the test (`mushra`, `ab`, `abx`, `axb`) |
 | `trial_id`, `trial_title`, `presentation`, `repeat` | Which trial, its position in the order they heard, and which repeat |
-| `condition_id`, `condition_label`, `role`, `rating` | MUSHRA: the version, its role (`condition`, `hidden_reference`, `anchor_low`, `anchor_mid`) and the 0–100 rating |
+| `condition_id`, `condition_label`, `role`, `rating` | MUSHRA: the version, its role (`condition`, `hidden_reference`, `anchor_low`, `anchor_mid`) and the 0–100 rating. MOS: the condition and the 1–5 rating |
+| `rating_label` | MOS: the words for the rating, e.g. `Good` |
 | `position` | MUSHRA: which numbered button the version had on screen |
 | `plays`, `listen_s`, `reference_plays` | How often each version was selected, and for how long |
 | `a_id`, `b_id`, `a_label`, `b_label` | A/B, ABX, AXB: the two versions in the pair |
@@ -253,6 +289,7 @@ groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
 | The site asks people to sign in to GitLab | **Settings → General → Visibility → Pages: Everyone**. |
 | "This test isn't set up correctly" | `config.json` has a mistake. Make it again in the builder and paste the whole thing in. |
 | "The audio could not be loaded … 404" | The file isn't in `audio/`, or the name doesn't match exactly (it's case-sensitive). |
+| The pipeline shows an orange "!" | One of the automated checks failed, but your site was still published. Open the **check** job to see which, or open `tests/index.html` on your site. A missing audio file is the usual cause. |
 | My changes don't show up | Wait for the pipeline to finish, then reload the page with **Ctrl+F5** (or **Cmd+Shift+R** on a Mac). |
 | No rows in the Sheet | Press **Test the connection** in the builder. Check **Who has access: Anyone**. If you changed the script, deploy a new version (step 4). |
 | No sound on an iPhone | The test switches iOS out of silent mode. If there's still no sound, open the link in Safari rather than in an app's built-in browser. |
@@ -264,7 +301,8 @@ index.html, test.js, style.css, ios-audio.js   the test participants take
 config.json                                    your test's settings (make it with the builder)
 audio/                                         your audio files (the demo files can be deleted)
 builder.html, builder.js, builder.css          the Test builder
-analysis.html, analysis.js                     the analysis page
+analysis.html, analysis.js, stats.js          the analysis page (stats.js holds the statistics)
+tests/                                         the automated checks: open tests/index.html on your site to run them
 apps-script/Code.gs                            paste into Google Apps Script (step 4)
 examples/example-results.csv                   made-up results for trying the analysis
 tools/                                         Python scripts that made the demo audio and example results (not needed)
@@ -281,7 +319,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.2.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.3.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -290,7 +328,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
   author    = {Smith, Samuel},
   title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
-  version   = {1.2.0},
+  version   = {1.3.0},
   publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }
