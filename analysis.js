@@ -116,9 +116,10 @@
   async function connect() {
     const url = $('#s-url').value.trim(), key = $('#s-key').value.trim(), st = $('#s-state');
     if (!url || !key) { st.innerHTML = '<span class="bad">Enter the web-app URL and your password.</span>'; return; }
-    st.textContent = 'Connecting…';
+    st.textContent = 'Connecting… (this can take up to 30 seconds)';
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
     try {
-      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'read', key }) }), j = await r.json();
+      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'read', key }), signal: ctl.signal }), j = await r.json();
       if (!j.ok) {
         const err = String(j.error || '').replace(/\.+$/, '');
         if (j.code === 'no_key' || /switched off/i.test(err)) {          // the Sheet has no password yet: walk them through it
@@ -137,8 +138,9 @@
       $('#s-refresh').hidden = false; $('#s-setup').open = false;
       refresh(); say('Results loaded from your Sheet. They are below, one section for each part of the test.');
     } catch (e) {
-      st.innerHTML = '<span class="bad">No answer from the Sheet.</span> <span class="muted">Check the URL (it ends in <code>/exec</code>), and that you deployed a <b>new version</b> of the script after adding the password.</span>';
-    }
+      st.innerHTML = `<span class="bad">${e.name === 'AbortError' ? 'No answer from the Sheet after 30 seconds.' : 'No answer from the Sheet.'}</span> The usual causes:` + '<ul class="causes"><li>The URL must end in <code>/exec</code>. Copy it from <b>Deploy &rarr; Manage deployments</b>.</li><li>"Who has access" must be <b>Anyone</b>.</li><li>An ad blocker, or a work or university network, may be blocking Google scripts. Try another browser, or your mobile data.</li></ul>' +
+        '<span class="muted">If you added the password just now, deploy a <b>new version</b> of the script.</span>';
+    } finally { clearTimeout(tm); }
   }
   $('#s-connect').addEventListener('click', connect);
   $('#s-refresh').addEventListener('click', connect);
@@ -157,7 +159,7 @@
   $('#s-copy-line').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#s-line').textContent); $('#s-copy-line').textContent = 'Copied'; } catch (e) { } });
 
   /* ================================================================== groups */
-  const PCOLS = (k) => k.startsWith('q_') || k === 'headphone_pass' || k === 'participant_id';
+  const PCOLS = (k) => k.startsWith('q_') || k === 'headphone_pass' || k === 'participant_id' || k === 'group';
   function enriched(rows) {   // add each participant's answers (Participants tab) to their rows
     return rows.map((r) => {
       const p = PARTS[r.session_id]; if (!p) return r;
@@ -165,7 +167,7 @@
       return o;
     });
   }
-  const colName = (k) => (k === 'headphone_pass' ? 'Headphone check' : k.startsWith('q_post_') ? `${k.slice(7)} (after the test)` : k.slice(2));
+  const colName = (k) => (k === 'headphone_pass' ? 'Headphone check' : k === 'group' ? 'Test group' : k.startsWith('q_post_') ? `${k.slice(7)} (after the test)` : k.slice(2));
   let GROUP = '';
   const groupOf = (r) => {
     const v = r[GROUP];
@@ -248,7 +250,37 @@
   const reportBox = (id, text) => `<div class="report"><div class="report-head"><b>Report text</b> <span class="muted small">a starting point for your results section: check it and edit it</span>
     <button class="small-btn" data-copy="${id}" aria-label="Copy this report text">Copy</button></div><p id="rep_${id}">${esc(text)}</p></div>`;
   const store2 = {};     // id -> {svg, tidy, summary, name, report}
-  let BLOCKS = [], FILTERED = [];
+  let BLOCKS = [], FILTERED = [], QUALITY = { attn: new Map(), fast: new Map(), left: new Map() };
+
+  /* ================================================================== data quality */
+  const med = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
+  function quality(rows) {
+    const attn = new Map(), fast = new Map();
+    // attention checks: how many each participant got wrong
+    const per = {};
+    rows.filter((r) => num(r.attention_check) === 1).forEach((r) => { const p = (per[r.session_id] = per[r.session_id] || [0, 0]); p[1]++; if (num(r.attention_pass) !== 1) p[0]++; });
+    Object.entries(per).forEach(([s, [bad, n]]) => { if (bad) attn.set(s, `failed ${bad} of ${n} attention check${n > 1 ? 's' : ''}`); });
+    // speed: each participant's typical (median) trial time in a part, against everyone's typical time in that part
+    const trials = rows.filter((r) => num(r.attention_check) !== 1 && !isNaN(num(r.trial_s)));
+    for (const b of new Set(trials.map((r) => r.block_id))) {
+      const seen = new Set(), times = {};
+      trials.filter((r) => r.block_id === b).forEach((r) => {
+        const k = [r.session_id, r.trial_id, r.presentation, r.repeat].join('|'); if (seen.has(k)) return; seen.add(k);
+        (times[r.session_id] = times[r.session_id] || []).push(num(r.trial_s));
+      });
+      const mine = Object.fromEntries(Object.entries(times).map(([s, t]) => [s, med(t)])), all = med(Object.values(mine));
+      if (Object.keys(mine).length < 3 || !(all > 0)) continue;
+      Object.entries(mine).forEach(([s, m]) => { if (m < all / 3 && !fast.has(s)) fast.set(s, `typical trial ${m.toFixed(1)} s against ${all.toFixed(1)} s for everyone`); });
+    }
+    // answering without listening: pair trials where a version was never played
+    const pairs = {};
+    rows.filter((r) => ['ab', 'abx'].includes(r.block_type) && num(r.attention_check) !== 1).forEach((r) => {
+      const p = (pairs[r.session_id] = pairs[r.session_id] || [0, 0]); p[1]++;
+      if (['plays_a', 'plays_b', 'plays_x'].some((k) => r[k] !== undefined && r[k] !== '' && num(r[k]) === 0)) p[0]++;
+    });
+    Object.entries(pairs).forEach(([s, [skip, n]]) => { if (n >= 4 && skip / n >= 0.5 && !fast.has(s)) fast.set(s, `answered ${skip} of ${n} trials without playing every version`); });
+    return { attn, fast };
+  }
 
   /* ================================================================== analysis */
   function analyse() {
@@ -257,6 +289,12 @@
     let rows = enriched(ALL).filter((r) => num(r.preview) !== 1);
     if (!$('#o-practice').checked) rows = rows.filter((r) => num(r.practice) !== 1);
     if ($('#o-hp').checked) rows = rows.filter((r) => String(r.headphone_pass) !== '0');
+    const q = quality(rows), left = new Map();
+    $('#o-attn-row').hidden = !rows.some((r) => num(r.attention_check) === 1);
+    if ($('#o-attn').checked) q.attn.forEach((w, s) => left.set(s, w));
+    if ($('#o-fast').checked) q.fast.forEach((w, s) => { if (!left.has(s)) left.set(s, w); });
+    QUALITY = { ...q, left };
+    rows = rows.filter((r) => num(r.attention_check) !== 1 && !left.has(r.session_id));
     const blocks = [...new Set(rows.map((r) => r.block_id))];
     if ($('#o-incomplete').checked) {
       const have = {};
@@ -284,6 +322,13 @@
     let html = `<div class="card"><h2>Participants</h2><p><b>${ids.length}</b> participant${ids.length === 1 ? '' : 's'} with the options below, ${rows.length} rows.</p>`;
     const hp = ids.map((id) => first[id].headphone_pass).filter((v) => v !== '' && v != null);
     if (hp.length) html += `<p>Headphone check: ${hp.filter((v) => String(v) === '1').length} passed, ${hp.filter((v) => String(v) === '0').length} failed.</p>`;
+    const grp = ids.map((id) => first[id].group).filter((v) => v !== '' && v != null);
+    if (grp.length) { const c = {}; grp.forEach((g) => { c[g] = (c[g] || 0) + 1; }); html += `<p>Test groups: ${Object.keys(c).sort().map((g) => `${esc(g)} (${c[g]})`).join(', ')}. <span class="muted small">To compare groups on parts everyone did, choose "Test group" under Options.</span></p>`; }
+    const flagList = (m) => [...m].map(([s, w]) => `<code>${esc(s)}</code> (${esc(w)})`).join('; ');
+    if (QUALITY.left.size) html += `<p class="small"><b>Left out for data quality: ${QUALITY.left.size} participant${QUALITY.left.size > 1 ? 's' : ''}:</b> ${flagList(QUALITY.left)}.</p>`;
+    const notLeft = new Map([...QUALITY.attn, ...QUALITY.fast].filter(([s]) => !QUALITY.left.has(s)));
+    if (notLeft.size) html += `<p class="small"><b>Worth a look</b> <span class="muted">(still included: change this under Options)</span>: ${flagList(notLeft)}.</p>`;
+    else if (!QUALITY.left.size) html += '<p class="small muted">Data quality: nobody failed an attention check or rushed.</p>';
     qcols.forEach((q) => {
       const vals = ids.map((id) => first[id][q]).filter((v) => v !== '' && v != null);
       const counts = {}; vals.forEach((v) => String(v).split('; ').forEach((x) => { counts[x] = (counts[x] || 0) + 1; }));

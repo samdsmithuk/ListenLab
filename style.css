@@ -309,3 +309,5 @@ h1:focus, h2:focus { outline: none; }
 .score:focus-visible { outline: 2px solid var(--active); outline-offset: 4px; border-radius: 6px; }
 a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.causes { margin: 6px 0 6px 1.2em; padding: 0; }
+.causes li { margin: 2px 0; }

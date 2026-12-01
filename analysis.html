@@ -68,6 +68,10 @@
     <label class="check"><input type="checkbox" id="o-practice"> Include practice parts</label>
     <label class="check"><input type="checkbox" id="o-hp"> Leave out participants who failed the headphone check</label>
     <label class="check"><input type="checkbox" id="o-incomplete"> Leave out participants who didn't finish every part</label>
+    <label class="check" id="o-attn-row" hidden><input type="checkbox" id="o-attn" checked> Leave out participants who failed an attention check
+      <span class="muted small">(attention-check trials themselves are never included in the results)</span></label>
+    <label class="check"><input type="checkbox" id="o-fast"> Leave out participants who rushed
+      <span class="muted small">(a typical trial took them under a third of the usual time, or they often answered without playing every version)</span></label>
     <label class="check"><input type="checkbox" id="o-screen" checked> MUSHRA post-screening (ITU-R BS.1534-3): leave out participants who rated the hidden reference
       below 90 in more than 15% of trials</label>
     <label class="check"><input type="checkbox" id="o-anchor"> &hellip;and those who rated the mid anchor above 90 in more than 15% of trials</label>
@@ -105,7 +109,7 @@
 </main>
 
 <footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.3.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
+  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.4.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
 
 <script src="stats.js"></script>
 <script src="analysis.js"></script>

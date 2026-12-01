@@ -146,7 +146,7 @@
   <template id="transport-tpl">
     <div class="card transport">
       <div class="transport-row">
-        <button class="primary play t-play" aria-label="Play">
+        <button class="primary play t-play">
           <svg viewBox="0 0 24 24" class="i-play" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z"/></svg>
           <svg viewBox="0 0 24 24" class="i-pause" aria-hidden="true" focusable="false"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
           <span class="lbl">Play</span>
@@ -155,7 +155,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
         </button>
         <span class="time t-time">0:00.0</span>
-        <span class="loop-info t-loop-info">Drag across the waveform to loop a section</span>
+        <span class="loop-info t-loop-info">Drag on the waveform, or use the loop buttons, to loop a part</span>
+        <button class="small-btn t-loop-a" title="Start a loop at the current position (key: [ )">Loop from here</button>
+        <button class="small-btn t-loop-b" title="End the loop at the current position (key: ] )">Loop to here</button>
         <button class="small-btn t-clear-loop" hidden>Clear loop</button>
       </div>
       <canvas class="wave" role="img" aria-label="Waveform of the clip. With a mouse: click to move the playhead, or drag to loop a section."></canvas>
@@ -192,7 +194,7 @@
       <button id="m-next" class="primary big" disabled>Next</button>
     </div>
     <p class="keys">Keys: <kbd>Space</kbd> play/pause (when not on a button) &middot; <kbd>R</kbd> reference &middot; <kbd>1</kbd>&ndash;<kbd>9</kbd> versions
-      &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> previous/next &middot; <kbd>&uarr;</kbd><kbd>&darr;</kbd> nudge the score (hold Shift for 10)</p>
+      &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> previous/next &middot; <kbd>&uarr;</kbd><kbd>&darr;</kbd> nudge the score (hold Shift for 10) &middot; <kbd>[</kbd> <kbd>]</kbd> loop from / to here</p>
   </section>
 
   <!-- ============ PAIR TRIAL (A/B, ABX, AXB) ============ -->

@@ -104,10 +104,12 @@
       const row = (o = {}) => ({ session_id: 'abc123xyz', test_id: 'demo-test', block_type: 'mushra', rating: 80, ...o });
       const h1 = harness();
       check(GS, 'answers a connection test', h1.post({ kind: 'ping' }).ok);
+      check(GS, 'counts participants for balanced groups (0 when empty)', h1.post({ kind: 'assign' }).n === 0);
       check(GS, 'saves results and participants', h1.post({ kind: 'rows', rows: [row(), row({ comment: '=HYPERLINK("x")' })], session: sess }).ok && h1.sheets.Results.d.length === 3 && h1.sheets.Participants.d.length === 2);
       check(GS, 'stores spreadsheet formulas as plain text', String(h1.sheets.Results.d[2][h1.sheets.Results.d[0].indexOf('comment')]).startsWith("'="));
       h1.post({ kind: 'session', session: { session_id: 'abc123xyz', test_id: 'demo-test', finished: 't9' } });
       const P = h1.sheets.Participants.d;
+      check(GS, 'counts participants after one has started', h1.post({ kind: 'assign' }).n === 1);
       check(GS, 'updates a participant without losing earlier answers', P.length === 2 && P[1][P[0].indexOf('q_my-question')] === 'yes' && P[1][P[0].indexOf('finished')] === 't9');
       const junk = [{ kind: 'spam', session: sess }, { kind: 'rows', rows: [row()] }, { kind: 'rows', rows: [row({ session_id: 'zzz999' })], session: sess }, { kind: 'rows', rows: [row({ 'bad col!': 1 })], session: sess }, 'not json'];
       check(GS, 'rejects junk and malformed requests', junk.every((j) => h1.post(j).ok === false));

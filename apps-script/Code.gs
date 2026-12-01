@@ -46,6 +46,10 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName(), testId: TEST_ID || null, canRead: !!READ_KEY });
     if (data.kind === 'read') return readAll(ss, data.key);
+    if (data.kind === 'assign') {   // how many participants so far: used to balance test groups and part orders
+      var sh = ss.getSheetByName(PARTICIPANTS);
+      return json({ ok: true, n: sh ? Math.max(0, sh.getLastRow() - 1) : 0 });
+    }
     var rows = check(data);
     lock.waitLock(30000);   // several participants may finish at the same moment
     if (rows.length) appendRows(tab(ss, RESULTS), rows);

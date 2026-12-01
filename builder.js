@@ -37,7 +37,7 @@
     consent: { enabled: true, text: CONSENT, statements: ['I have read the information above and agree to take part.', 'I am 18 or over.'] },
     questionnaire: clone(SUGGESTED), postQuestionnaire: [],
     headphoneCheck: { enabled: true, required: false }, volumeCheck: { enabled: true, file: '' },
-    randomiseBlocks: false, results: { endpoint: '', allowDownload: true },
+    blockOrder: 'fixed', groups: [], results: { endpoint: '', allowDownload: true },
     finish: "That's everything. Thank you very much for your time!", blocks: [],
   });
   const BLOCK_DEFAULTS = {
@@ -54,9 +54,14 @@
     ['researcher', 'consent', 'headphoneCheck', 'volumeCheck', 'results'].forEach((k) => { c[k] = Object.assign({}, d[k], c[k] || {}); });
     c.questionnaire = Array.isArray(c.questionnaire) ? c.questionnaire : [];
     c.postQuestionnaire = Array.isArray(c.postQuestionnaire) ? c.postQuestionnaire : [];
+    if (!['fixed', 'random', 'balanced'].includes(c.blockOrder)) c.blockOrder = c.randomiseBlocks ? 'random' : 'fixed';
+    delete c.randomiseBlocks;
+    c.groups = Array.isArray(c.groups) ? c.groups.filter((g) => g && g.id) : [];
     c.blocks = (Array.isArray(c.blocks) ? c.blocks : []).map((b) => {
       b = Object.assign({}, BLOCK_DEFAULTS[b.type] || {}, b);
       b.trials = Array.isArray(b.trials) ? b.trials : [];
+      if (b.type !== 'mushra') b.trials.forEach((t) => { t.check = Object.assign({ enabled: false }, t.check || {}); });
+      if (b.group && !c.groups.some((g) => g.id === b.group)) b.group = '';
       return b;
     });
     return c;
@@ -72,7 +77,7 @@
     scheduleOutputs();
   }
   const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
-  function setP(o, p, v) { const ks = p.split('.'), last = ks.pop(); const t = ks.reduce((a, k) => a[k], o); t[last] = v; }
+  function setP(o, p, v) { const ks = p.split('.'), last = ks.pop(); const t = ks.reduce((a, k) => (a[k] == null ? (a[k] = {}) : a[k]), o); t[last] = v; }
 
   /* ================================================================== GitLab links */
   // Work out the project page from the site address, on GitLab Pages or GitHub Pages
@@ -299,16 +304,23 @@
         ${t.conditions.length ? `<p class="muted small">${t.conditions.length + (b.hiddenReference ? 1 : 0)} versions on screen (BS.1534 suggests no more than 12).</p>` : ''}
         ${gainNote(b, t)}</div>`;
     }
+    const ck = t.check || {};
+    const checkUI = `<div class="check-row"><label class="check"><input type="checkbox" data-path="${P}.check.enabled" data-kind="bool" data-rerender> Attention check</label>
+      ${!ck.enabled ? '<span class="muted small">(optional: a trial with an obvious answer, to spot people who aren\'t really listening)</span>'
+        : b.type === 'ab' ? `<label class="inline">The right answer is <select data-path="${P}.check.answer" aria-label="Trial ${ti + 1} attention check: right answer"><option value="a">Version 1</option><option value="b">Version 2</option></select></label>`
+        : b.type === 'acr' ? `<label class="inline">Right if the rating is from <input type="number" min="1" max="${(b.scale || []).length || 5}" data-path="${P}.check.min" data-kind="number" aria-label="Clip ${ti + 1} attention check: lowest right rating"></label>
+          <label class="inline">to <input type="number" min="1" max="${(b.scale || []).length || 5}" data-path="${P}.check.max" data-kind="number" aria-label="Clip ${ti + 1} attention check: highest right rating"></label> <span class="muted small">(1 = ${esc((b.scale || [])[0] || 'worst')})</span>`
+        : '<span class="muted small">Right if they answer correctly. Use two clearly different files.</span>'}</div>`;
     if (b.type === 'acr') {
       return `<div class="trial acr-trial"><b>${ti + 1}</b>
         <label class="field">File<select data-path="${P}.file" data-kind="file" data-acr data-rerender aria-label="Clip ${ti + 1} file">${fileOpts()}</select></label>
         <label class="field">Condition <span class="muted">(clips with the same condition are averaged together)</span><input data-path="${P}.condition_label" placeholder="e.g. Codec A, 16 kbit/s" aria-label="Clip ${ti + 1} condition"></label>
-        <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this clip" aria-label="Remove clip ${ti + 1}">&times;</button>${gainNote(b, t)}</div>`;
+        <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this clip" aria-label="Remove clip ${ti + 1}">&times;</button>${checkUI}${gainNote(b, t)}</div>`;
     }
     const side = (s, name) => `<div class="side"><label class="field">${name}<select data-path="${P}.${s}.file" data-kind="file" data-side="${s}" data-rerender aria-label="Trial ${ti + 1}, ${name}">${fileOpts()}</select></label>
       <label class="field">Label <span class="muted">(for your results)</span><input data-path="${P}.${s}.label"></label></div>`;
     return `<div class="trial">${head}<div class="grid2">${side('a', b.type === 'ab' ? 'Version 1' : 'Stimulus A')}${side('b', b.type === 'ab' ? 'Version 2' : 'Stimulus B')}</div>
-      <p class="muted small">${b.type === 'ab' ? 'Which one is shown as "A" is swapped at random (and balanced across repeats).' : b.type === 'abx' ? 'X is A in half of the repeats and B in the other half, in random order.' : 'X matches the first clip in half the repeats; the order of the two references is also swapped and balanced.'}</p>${gainNote(b, t)}</div>`;
+      <p class="muted small">${b.type === 'ab' ? 'Which one is shown as "A" is swapped at random (and balanced across repeats).' : b.type === 'abx' ? 'X is A in half of the repeats and B in the other half, in random order.' : 'X matches the first clip in half the repeats; the order of the two references is also swapped and balanced.'}</p>${checkUI}${gainNote(b, t)}</div>`;
   }
   function gainNote(b, t) {
     if (!b.matchLoudness) return '';
@@ -342,6 +354,7 @@
       <div class="block-top"><span class="badge type-${ty}">${TYPE_NAME[ty]}</span><input class="title-in" data-path="${P}.title" placeholder="Part title" aria-label="Part ${i + 1} title">
         <div class="row-tools"><button class="small-btn" data-act="bUp" data-i="${i}" title="Move up" aria-label="Move part ${i + 1} up">&uarr;</button><button class="small-btn" data-act="bDel" data-i="${i}" title="Remove this part" aria-label="Remove part ${i + 1}">&times;</button></div></div>
       <label class="field">Instructions <span class="muted">(shown before this part starts)</span><textarea data-path="${P}.instructions" rows="3"></textarea></label>
+      ${cfg.groups.length ? `<label class="field">Who does this part<select data-path="${P}.group" aria-label="Part ${i + 1}: who does this part"><option value="">Everyone</option>${cfg.groups.map((g, gi) => `<option value="${esc(g.id)}">Only ${esc(g.name || `Group ${gi + 1}`)}</option>`).join('')}</select></label>` : ''}
       <div class="opts">${opts}</div>
       <div class="trials">${b.trials.map((t, ti) => trialHTML(b, i, t, ti)).join('')}</div>
       <div class="actions"><button data-act="addTrial" data-b="${i}">+ Add ${ty === 'acr' ? 'a clip' : 'a trial'}</button>
@@ -352,7 +365,13 @@
         make trials automatically: the part before the first <code>_</code> is the clip, the part after is the version, and <code>ref</code> marks the reference.</p>
     </div>`;
   }
-  function renderBlocks() { $('#blocks').innerHTML = cfg.blocks.map(blockHTML).join('') || '<p class="muted small">No parts yet: add one below.</p>'; }
+  function renderBlocks() { $('#blocks').innerHTML = cfg.blocks.map(blockHTML).join('') || '<p class="muted small">No parts yet: add one below.</p>'; renderGroups(); }
+  function renderGroups() {
+    const used = (g) => cfg.blocks.filter((b) => b.group === g.id).length;
+    $('#groups').innerHTML = cfg.groups.map((g, gi) => `<div class="group-row"><label class="field">Group ${gi + 1} name<input data-path="groups.${gi}.name" data-rerender></label>
+      <span class="muted small">${used(g) ? `${used(g)} part${used(g) > 1 ? 's' : ''} only for this group` : 'No parts yet: choose this group under "Who does this part" above'}</span>
+      <button class="small-btn" data-act="gDel" data-i="${gi}" aria-label="Remove group ${gi + 1}">&times;</button></div>`).join('');
+  }
 
   function fill(root = document) {
     $$('[data-path]', root).forEach((el) => {
@@ -417,6 +436,14 @@
     else if (a === 'qUp' && i > 0) QL.splice(i - 1, 0, QL.splice(i, 1)[0]);
     else if (a === 'qDel') QL.splice(i, 1);
     else if (a === 'useEstimate') { cfg.duration = estimateText(); }
+    else if (a === 'addGroup') {
+      if (!cfg.groups.length) cfg.groups.push({ id: 'g1', name: 'Group 1' });
+      let k = 1; while (cfg.groups.some((g) => g.id === `g${k}`)) k++;
+      cfg.groups.push({ id: `g${k}`, name: `Group ${cfg.groups.length + 1}` });
+    } else if (a === 'gDel') {
+      const g = cfg.groups.splice(i, 1)[0]; cfg.blocks.forEach((b) => { if (b.group === g.id) b.group = ''; });
+      if (cfg.groups.length === 1) { cfg.blocks.forEach((b) => { b.group = ''; }); cfg.groups = []; }
+    }
     else if (a === 'addBlock') {
       const ty = el.dataset.type, n = cfg.blocks.filter((b) => b.type === ty).length;
       const b = Object.assign({ type: ty, id: `${ty}${n ? n + 1 : ''}` }, clone(BLOCK_DEFAULTS[ty]), { trials: [] });
@@ -462,8 +489,10 @@
     [c.questionnaire, c.postQuestionnaire].forEach((list) => list.forEach((q, i) => { if (!q.id) q.id = slug(q.label).slice(0, 24) || `q${i + 1}`; }));
     c.blocks.forEach((b, bi) => {
       b.id = b.id || `block${bi + 1}`;
+      if (!b.group) delete b.group;
       b.trials.forEach((t, ti) => {
         t.id = t.id || `t${ti + 1}`;
+        if (t.check && !t.check.enabled) delete t.check;
         if (b.type === 'acr') {
           t.condition_id = slug(t.condition_label) || slug(stem(t.file)) || t.id;
           delete t.gainDb;
@@ -537,6 +566,12 @@
       if (cfg.finishUrl && !/^https:\/\//.test(cfg.finishUrl)) add('warn', 'The end-of-test link should start with https://.');
       if ((b.type === 'abx' || b.type === 'axb') && (b.repeats || 1) < 8) add('info', `${where}: with only ${b.repeats || 1} repeats per pair, nobody can reach p < 0.05 on their own. 10 or more is usual.`);
     });
+    cfg.blocks.forEach((b, bi) => b.trials.forEach((t, ti) => {
+      const c = t.check; if (!c || !c.enabled || b.type !== 'acr') return;
+      if (c.min == null && c.max == null) add('error', `Part ${bi + 1}, clip ${ti + 1}: the attention check needs the range of right ratings.`);
+    }));
+    cfg.groups.forEach((g, gi) => { if (!cfg.blocks.some((b) => b.group === g.id)) add('warn', `${g.name || `Group ${gi + 1}`} has no parts of its own: choose it under "Who does this part" in step 4, or remove the group.`); });
+    if ((cfg.groups.length > 1 || cfg.blockOrder === 'balanced') && !cfg.results.endpoint) add('info', 'Groups and balanced orders are shared out in turn using your Google Sheet. Without one, each participant gets a random group or order instead.');
     if (notAdded.size) add('info', `Not checked, because they aren't in the file list (step 1): ${[...notAdded].join(', ')}. That's fine if they are already in your project's audio folder.`);
     return out;
   }
@@ -725,9 +760,10 @@
   $('#test-endpoint').addEventListener('click', async () => {
     const url = String(cfg.results.endpoint || '').trim(), st = $('#endpoint-state');
     if (!url) { st.innerHTML = '<span class="bad">Paste the URL first.</span>'; return; }
-    st.textContent = 'Testing…';
+    st.textContent = 'Testing… (this can take up to 30 seconds the first time)';
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
     try {
-      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'ping' }) });
+      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'ping' }), signal: ctl.signal });
       const j = await r.json();
       if (!j.ok) st.innerHTML = `<span class="bad">The script replied with an error: ${esc(j.error)}</span>`;
       else if (j.testId && j.testId !== cfg.id) st.innerHTML = `<span class="bad">Connected to "${esc(j.sheet || '')}", but that Sheet only accepts the test "${esc(j.testId)}" and this test's ID is "${esc(cfg.id)}". Results would be rejected: change TEST_ID in the script (and deploy a new version), or change the Test ID in step 2.</span>`;
@@ -735,8 +771,9 @@
         (j.testId === undefined ? ' <span class="muted">This Sheet has an older copy of the script: paste in the latest <code>Code.gs</code> and deploy a new version for the extra checks.</span>'
           : !j.testId ? ` <span class="muted">Tip: set <code>TEST_ID = '${esc(cfg.id)}'</code> at the top of the script so the Sheet only accepts this test.</span>` : '');
     } catch (e) {
-      st.innerHTML = '<span class="bad">No answer. Check that: the URL ends in <code>/exec</code>; "Who has access" is set to <b>Anyone</b>; you clicked Authorise. If you changed the script, make a <b>new</b> deployment and use its URL.</span>';
-    }
+      st.innerHTML = `<span class="bad">${e.name === 'AbortError' ? 'No answer after 30 seconds.' : 'No answer from the script.'}</span> The usual causes:` + '<ul class="causes"><li>The URL must end in <code>/exec</code>. Copy it from <b>Deploy &rarr; Manage deployments</b>.</li><li>"Who has access" must be <b>Anyone</b>.</li><li>An ad blocker, or a work or university network, may be blocking Google scripts. Try another browser, or your mobile data.</li></ul>' +
+        '<span class="muted">If you changed the script, deploy a <b>new version</b> and test again.</span>';
+    } finally { clearTimeout(tm); }
   });
 
   /* ================================================================== start */

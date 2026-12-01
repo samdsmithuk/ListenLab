@@ -171,6 +171,16 @@ Where this guide says…
 - **Questions after the test:** optional, e.g. how confident people were. Use **+ Add the suggested questions**.
 - **How long it takes:** the builder estimates it under your details, and **Use this** copies the estimate in. Pilot the test to check it.
 - **Starting again:** **Load this project's config.json** reloads the settings saved on GitLab. **Start a new, empty test** clears the builder.
+- **Order of the parts:** under the parts, choose **The order shown**, **A random order**, or **Balanced** (each part comes first equally
+  often, a Latin square). Practice parts always come first.
+- **Test groups (optional):** only if each person should do just *some* of the parts, e.g. group 1 hears the old version and group 2 the new one.
+  1. Press **+ Add a group** (two groups appear).
+  2. On each part, set **Who does this part** to **Everyone** or to one group.
+
+  Participants are shared out between the groups in turn. The balanced order and groups use your Google Sheet to count participants:
+  after updating to 1.4, paste in the latest `Code.gs` and deploy a new version. Without the Sheet, people get a random group or order.
+- **Attention checks (optional):** tick **Attention check** on an A/B, ABX, AXB or MOS trial with an obvious answer, and say what the right
+  answer is. Participants aren't told. The analysis leaves these trials out, and can leave out people who got one wrong.
 
 ## Reading results from your Sheet
 
@@ -195,7 +205,9 @@ Never put this password in the Test builder or `config.json`: those are public.
 - **MOS:** mean opinion scores with 95% confidence intervals, and Friedman and Wilcoxon tests on each listener's mean score.
 - **A/B:** how many people preferred each version, with a binomial test.
 - **ABX and AXB:** % correct for each participant and overall, with exact confidence intervals and binomial tests against guessing.
-- **Compare groups:** split everything by a question, e.g. listening experience.
+- **Compare groups:** split everything by a question, e.g. listening experience, or by **Test group**.
+- **Data quality:** lists people who failed an attention check (left out by default) and people who rushed: a typical trial under a third of
+  the usual time, or often answering without playing every version. Tick **Leave out participants who rushed** to leave them out too.
 - **Listener checks (MUSHRA):** spot listeners who rated very differently from everyone else.
 - **Report text:** a paragraph for each part, ready to copy into your results section and edit.
 - **An R script:** a zip with your data and a base-R script that repeats the analysis, so you or a reviewer can check it.
@@ -258,8 +270,8 @@ ListenLab works with screen readers (NVDA, JAWS, VoiceOver) and with the keyboar
   Messages such as "Still to rate: 3, 5" and "The clip has finished. Now choose a rating" are read out. Keyboard shortcuts are listed on each page.
 - **The builder and analysis pages:** every field and button has a clear name, file pickers can be reached with Tab, the checks are read as
   "Problem", "Warning" or "Note", and the plots are described, with all their numbers in the tables below them.
-- **Limits:** looping a short section of the waveform needs a mouse (keyboard users can still switch between whole versions), and the
-  plots themselves are visual.
+- **Looping:** press **Loop from here** (or `[`) and then **Loop to here** (or `]`) while it plays. The loop is read out, e.g. "Looping 0:02.4 to 0:05.1".
+- **Limits:** the plots themselves are visual (their numbers are in the tables).
 
 If you have participants who use a screen reader, try the test with one yourself first (NVDA is free on Windows, and VoiceOver is built into Macs).
 
@@ -275,6 +287,7 @@ If you have participants who use a screen reader, try the test with one yourself
 | The pipeline shows an orange "!" | An automated check failed, but your site was still published. Open the **check** job, or `tests/index.html` on your site, to see why. Usually it's a missing audio file. |
 | My changes don't show up | Wait for the pipeline to finish, then reload with **Ctrl+F5** (**Cmd+Shift+R** on a Mac). |
 | No rows in the Sheet | Press **Test the connection** in the builder. Check **Who has access** is **Anyone**. If you changed the script, deploy a new version. |
+| "No answer after 30 seconds" | The URL must end in `/exec` (copy it from **Deploy → Manage deployments**). **Who has access** must be **Anyone**. An ad blocker or a work or university network may block Google scripts: try another browser, or mobile data. |
 | "Your Sheet doesn't have a password yet" | See [Reading results from your Sheet](#reading-results-from-your-sheet). |
 | No sound on an iPhone | Open the link in Safari rather than in an app's built-in browser. |
 
@@ -301,6 +314,8 @@ is still published. Open `tests/index.html` on your site to run the same checks.
 | `x_is`, `answer`, `correct` | ABX, AXB: which version X was, the answer, and 1 if correct |
 | `trial_s`, `comment` | time spent on the trial, and any comment |
 | `headphone_pass`, `practice` | 1/0 flags the analysis uses |
+| `attention_check`, `attention_pass` | 1 on attention-check trials, and 1/0 for right or wrong |
+| `group` | the test group, if you used groups (the **Participants** tab also has `part_order`) |
 | `q_…` | answers to the questions before the test |
 | `q_post_…` | answers to the questions after the test (in the **Participants** tab, and in participants' CSV files) |
 
@@ -336,7 +351,7 @@ If you use ListenLab for a project, dissertation, paper or report, please cite i
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.3.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.4.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -345,7 +360,7 @@ If you use ListenLab for a project, dissertation, paper or report, please cite i
   author    = {Smith, Samuel},
   title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
-  version   = {1.3.0},
+  version   = {1.4.0},
   publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }

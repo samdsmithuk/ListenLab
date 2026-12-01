@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (2026-12-01)
+
+- **Loop with the keyboard:** **Loop from here** and **Loop to here** buttons, or the `[` and `]` keys. Loops are read out by screen readers.
+- **Balanced order of the parts:** a Latin square, so each part comes first equally often and follows every other part equally often.
+  "Order of the parts" replaces the random-order tick box (old tests keep working).
+- **Test groups** for between-subjects designs: each participant does only their group's parts. Groups and balanced orders are shared out
+  in turn using a participant count from the Sheet (new `assign` request in `Code.gs`), or at random without one.
+- **Attention checks:** mark any A/B, ABX, AXB or MOS trial as a check with its right answer. Results get `attention_check` and `attention_pass`.
+- **Data quality in the analysis:** attention-check trials are always left out; people who failed one are left out by default; people who
+  rushed are listed and can be left out. **Test group** is available for comparing groups.
+- **Sheet connections give up after 30 seconds** and list the usual causes, in the builder and on the analysis page.
+
 ## 1.3.0 (2026-12-01)
 
 - **New test type: MOS** (ITU-T P.800 Absolute Category Rating). Rate one clip at a time from Bad to Excellent. Analysis gives mean opinion

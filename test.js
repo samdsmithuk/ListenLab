@@ -312,13 +312,40 @@
     });
     return b.randomiseTrials === false ? out : shuffle(out);
   }
-  function buildPlan() {
-    let idx = CFG.blocks.map((b, bi) => bi);
-    if (CFG.randomiseBlocks) {
-      const prac = idx.filter((i) => CFG.blocks[i].practice), rest = idx.filter((i) => !CFG.blocks[i].practice);
-      idx = [...prac, ...shuffle(rest)];
+  /** a balanced Latin square: every part comes first equally often, and follows every other part equally often */
+  function balancedLatin(n) {
+    const first = Array.from({ length: n }, (_, j) => (j % 2 ? (j + 1) / 2 : (n - j / 2) % n));
+    const rows = Array.from({ length: n }, (_, r) => first.map((v) => (v + r) % n));
+    return n % 2 ? [...rows, ...rows.map((r) => [...r].reverse())] : rows;
+  }
+  const groupsOf = () => (Array.isArray(CFG.groups) ? CFG.groups.filter((g) => g && g.id) : []);
+  /** k: this participant's number (from the Sheet's counter, or random) */
+  function buildPlan(k) {
+    const groups = groupsOf(), g = groups.length ? groups[k % groups.length] : null;
+    let idx = CFG.blocks.map((b, bi) => bi).filter((bi) => !CFG.blocks[bi].group || (g && CFG.blocks[bi].group === g.id));
+    if (!idx.length) idx = CFG.blocks.map((b, bi) => bi);
+    const order = CFG.blockOrder || (CFG.randomiseBlocks ? 'random' : 'fixed');
+    const prac = idx.filter((i) => CFG.blocks[i].practice), rest = idx.filter((i) => !CFG.blocks[i].practice);
+    if (order === 'random') idx = [...prac, ...shuffle(rest)];
+    else if (order === 'balanced' && rest.length > 1) {
+      const L = balancedLatin(rest.length), row = L[Math.floor(k / Math.max(1, groups.length)) % L.length];
+      idx = [...prac, ...row.map((j) => rest[j])];
     }
-    return idx.map((bi) => ({ bi, items: planItems(CFG.blocks[bi]) }));
+    return { plan: idx.map((bi) => ({ bi, items: planItems(CFG.blocks[bi]) })), group: g };
+  }
+  /** which participant number this is: the Sheet counts participants, which keeps groups and orders balanced */
+  async function assignIndex() {
+    const needed = groupsOf().length > 1 || CFG.blockOrder === 'balanced';
+    const random = () => crypto.getRandomValues(new Uint32Array(1))[0] % 100000;
+    if (!needed || !endpoint()) return random();
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch(endpoint(), { method: 'POST', body: JSON.stringify({ kind: 'assign', test_id: CFG.id }), signal: ctl.signal });
+      clearTimeout(tm);
+      const j = await r.json();
+      if (j && j.ok && Number.isFinite(j.n)) return j.n;
+    } catch (e) { }
+    return random();
   }
   const totalItems = () => S.plan.reduce((a, b) => a + b.items.length, 0);
   const doneItems = () => S.plan.slice(0, S.pos.b).reduce((a, b) => a + b.items.length, 0) + (S.pos.b < S.plan.length ? S.pos.t : 0);
@@ -329,16 +356,18 @@
     el.title = `${doneItems()} of ${totalItems()} done`;
   }
 
-  function newSession() {
-    const qs = new URLSearchParams(location.search);
+  function newSession(k) {
+    const qs = new URLSearchParams(location.search), built = buildPlan(k);
     return {
       session: {
         session_id: uid(), test_id: CFG.id, participant_id: $('#pid').value.trim() || qs.get('pid') || qs.get('PROLIFIC_PID') || '',
         started: new Date().toISOString(), finished: '', completed: 0, blocks_done: 0,
         consented_at: '', headphone_check: '', headphone_pass: '', volume_set: '',
         user_agent: navigator.userAgent, screen: `${screen.width}x${screen.height}`, preview: PREVIEW ? 1 : 0,
+        group: built.group ? built.group.name || built.group.id : '', group_id: built.group ? built.group.id : '',
+        part_order: built.plan.map((p) => CFG.blocks[p.bi].id).join(' > '), assigned_number: k,
       },
-      answers: {}, plan: buildPlan(), stage: 0, pos: { b: 0, t: 0 }, rows: [], blockRows: [],
+      answers: {}, plan: built.plan, stage: 0, pos: { b: 0, t: 0 }, rows: [], blockRows: [],
     };
   }
   function goStage(i) {
@@ -378,9 +407,13 @@
     show('welcome');
     flush();
   }
-  $('#start').addEventListener('click', () => {
+  $('#start').addEventListener('click', async () => {
     if (CFG.askParticipantId && !$('#pid-field').hidden && !$('#pid').value.trim()) { $('#pid').focus(); $('#pid').classList.add('bad'); return; }
-    audio(); S = newSession(); save(); progress(); goStage(0);
+    audio();
+    const btn = $('#start'); btn.disabled = true; btn.textContent = 'Starting…';
+    const k = await assignIndex();
+    btn.disabled = false; btn.textContent = 'Start';
+    S = newSession(k); save(); progress(); goStage(0);
   });
 
   /* ------------------------------------------------------------------ consent */
@@ -591,7 +624,7 @@
       timestamp: new Date().toISOString(), test_id: CFG.id, session_id: S.session.session_id, participant_id: S.session.participant_id,
       block_id: b.id, block_type: b.type, block_title: b.title || '', practice: b.practice ? 1 : 0,
       trial_id: t.id, trial_title: t.title || '', presentation: S.pos.t + 1, repeat: (it.r || 0) + 1, ...extra,
-      headphone_pass: S.session.headphone_pass, ...(PREVIEW ? { preview: 1 } : {}),
+      headphone_pass: S.session.headphone_pass, ...(S.session.group ? { group: S.session.group } : {}), ...(PREVIEW ? { preview: 1 } : {}),
     };
   }
   function runTrial() {
@@ -609,7 +642,7 @@
   const transport = $('#transport-tpl').content.firstElementChild.cloneNode(true);
   const wave = $('canvas', transport), wctx = wave.getContext('2d');
   let peaks = null, drag = null, onSelectHook = null;
-  function mountTransport(screen) { $('.transport-slot', screen).appendChild(transport); resizeWave(); updateLoopInfo(); updatePlay(); }
+  function mountTransport(screen) { loopMark = null; $('.transport-slot', screen).appendChild(transport); resizeWave(); updateLoopInfo(); updatePlay(); }
   function computePeaks(buf) {
     const n = 1200, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, step = Math.max(1, Math.floor(buf.length / n));
     peaks = new Float32Array(n); let max = 1e-9;
@@ -643,7 +676,24 @@
   function updateLoopInfo() {
     if (!engine) return;
     $('.t-clear-loop', transport).hidden = !engine.looped;
-    $('.t-loop-info', transport).textContent = engine.looped ? `Looping ${fmt(engine.loopA)} – ${fmt(engine.loopB)}` : 'Drag across the waveform to loop a section';
+    $('.t-loop-info', transport).textContent = engine.looped ? `Looping ${fmt(engine.loopA)} – ${fmt(engine.loopB)}`
+      : loopMark != null ? `Loop starts at ${fmt(loopMark)}: now press "Loop to here"` : 'Drag on the waveform, or use the loop buttons, to loop a part';
+  }
+  // looping without a mouse: mark the start and the end at the current playback position
+  let loopMark = null;
+  function loopFrom() {
+    if (!engine || !engine.duration) return;
+    const p = engine.position();
+    if (engine.looped && p < engine.loopB - MIN_LOOP) { engine.setLoop(p, engine.loopB); loopMark = null; say(`Looping ${fmt(p)} to ${fmt(engine.loopB)}`); }
+    else { loopMark = p; say(`Loop starts at ${fmt(p)}. Now choose where it ends.`); }
+    updateLoopInfo();
+  }
+  function loopTo() {
+    if (!engine || !engine.duration) return;
+    const p = engine.position(), a = loopMark != null ? loopMark : engine.looped ? engine.loopA : 0;
+    if (p - a < MIN_LOOP) { say('The loop end must be after its start. Let it play a little further first.'); return; }
+    engine.setLoop(a, p); loopMark = null; say(`Looping ${fmt(a)} to ${fmt(p)}`);
+    updateLoopInfo();
   }
   function updatePlay() {
     if (!engine) return; const b = $('.t-play', transport);
@@ -652,7 +702,9 @@
   function togglePlay() { audio(); if (engine.playing) engine.pause(); else { engine.play(); if (onSelectHook) onSelectHook(engine.sel, true); } updatePlay(); }
   $('.t-play', transport).addEventListener('click', togglePlay);
   $('.t-rewind', transport).addEventListener('click', () => engine.seek(engine.loopA));
-  $('.t-clear-loop', transport).addEventListener('click', () => { engine.setLoop(null); updateLoopInfo(); });
+  $('.t-clear-loop', transport).addEventListener('click', () => { engine.setLoop(null); loopMark = null; updateLoopInfo(); say('Loop cleared'); });
+  $('.t-loop-a', transport).addEventListener('click', loopFrom);
+  $('.t-loop-b', transport).addEventListener('click', loopTo);
 
   /* ------------------------------------------------------------------ MUSHRA */
   let M = null;
@@ -854,6 +906,10 @@
       const ans = P.answer === 'A' ? slots[0].stim : slots[2].stim;
       Object.assign(extra, { x_is: it.x, first: slots[0].stim, answer: ans, correct: ans === it.x ? 1 : 0, sequence_plays: P.seqPlays, plays_a: P.plays[0], plays_x: P.plays[1], plays_b: P.plays[2] });
     }
+    if (t.check && t.check.enabled) {   // an attention check: participants aren't told which trials these are
+      const pass = type === 'ab' ? extra.choice === (t.check.answer || 'a') : extra.correct === 1;
+      Object.assign(extra, { attention_check: 1, attention_pass: pass ? 1 : 0 });
+    }
     const row = baseRow(b, it, extra);
     P = null; onSelectHook = null; trialDone([row]);
   });
@@ -909,6 +965,7 @@
     const row = baseRow(b, it, {
       condition_id: t.condition_id, condition_label: t.condition_label, role: t.role || 'condition', file: t.file,
       rating: Q.rating, rating_label: scale[Q.rating - 1], plays: Q.plays, trial_s: Math.round((performance.now() - Q.start) / 100) / 10,
+      ...(t.check && t.check.enabled ? { attention_check: 1, attention_pass: (t.check.min == null || Q.rating >= t.check.min) && (t.check.max == null || Q.rating <= t.check.max) ? 1 : 0 } : {}),
     });
     Q = null; trialDone([row]);
   });
@@ -919,6 +976,7 @@
     if (tag === 'textarea' || tag === 'input' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) return;
     if ((tag === 'button' || tag === 'a' || tag === 'summary') && (e.code === 'Space' || e.key === 'Enter')) return;   // let buttons work as buttons
     if (e.target.closest && e.target.closest('.score') && /^(Arrow|Page|Home|End)/.test(e.key)) return;
+    if ((e.key === '[' || e.key === ']') && ((!$('#mushra').hidden && M) || (!$('#pair').hidden && P && P.type !== 'axb'))) { e.preventDefault(); (e.key === '[' ? loopFrom : loopTo)(); return; }
     if (!$('#mushra').hidden && M) {
       const n = M.order.length;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
@@ -965,7 +1023,7 @@
   const FIRST_COLS = ['timestamp', 'test_id', 'session_id', 'participant_id', 'block_id', 'block_type', 'block_title', 'practice', 'trial_id', 'trial_title', 'presentation', 'repeat',
     'condition_id', 'condition_label', 'role', 'file', 'rating', 'position', 'plays', 'listen_s', 'reference_plays',
     'a_id', 'a_label', 'a_file', 'b_id', 'b_label', 'b_file', 'shown_as_a', 'choice', 'choice_id', 'choice_label', 'x_is', 'first', 'answer', 'correct',
-    'plays_a', 'plays_b', 'plays_x', 'sequence_plays', 'rating_label', 'trial_s', 'comment'];
+    'plays_a', 'plays_b', 'plays_x', 'sequence_plays', 'rating_label', 'trial_s', 'comment', 'attention_check', 'attention_pass', 'group'];
   function toCSV(rows) {
     const keys = [...FIRST_COLS.filter((k) => rows.some((r) => k in r)), ...[...new Set(rows.flatMap(Object.keys))].filter((k) => !FIRST_COLS.includes(k))];
     const q = (v) => { v = v === undefined || v === null ? '' : String(v); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
