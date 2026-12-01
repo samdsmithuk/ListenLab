@@ -206,6 +206,13 @@ Always read the report text through, and check your key results before you publi
 
 ## Recruiting through Prolific or SONA
 
+**Only needed if you recruit participants through a website like these.** If you share the link yourself (by email, social media or in class),
+skip this section.
+
+[Prolific](https://www.prolific.com) is a paid service for finding research participants, and SONA is a system many universities use to give
+students course credit for taking part. Both need to know that each person finished your test before they pay them or give them credit.
+They do this with a *completion link*: a web address the participant must be sent to at the end. ListenLab sends them there for you.
+
 In the builder, under **5. Where the results go → At the end of the test**, paste the site's completion link. Participants are sent there once
 their answers are saved. In the link, `{pid}` becomes the participant's ID and `{code}` their participant code.
 
