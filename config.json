@@ -3,8 +3,12 @@
   "id": "demo-test",
   "title": "Demo listening test",
   "intro": "Thank you for taking part. You will compare short audio clips and tell us what you hear. There are no right or wrong answers for the ratings: we are interested in your opinion.\n\nThis is the demo test that comes with the template. Replace it with your own using the Test builder.",
-  "researcher": { "name": "Your name", "email": "you@example.ac.uk", "institution": "" },
-  "duration": "about 10 minutes",
+  "researcher": {
+    "name": "Your name",
+    "email": "you@example.ac.uk",
+    "institution": ""
+  },
+  "duration": "about 15 minutes",
   "askParticipantId": false,
   "consent": {
     "enabled": true,
@@ -15,13 +19,66 @@
     ]
   },
   "questionnaire": [
-    { "id": "age", "label": "Age range", "type": "select", "options": ["18-24", "25-34", "35-44", "45-54", "55-64", "65+", "Prefer not to say"], "required": true },
-    { "id": "experience", "label": "How would you describe your listening experience?", "type": "radio", "options": ["No particular experience", "I play an instrument or produce music", "I work or study in audio"], "required": true },
-    { "id": "hearing", "label": "Do you have any known hearing problems?", "type": "radio", "options": ["No", "Yes", "Prefer not to say"], "required": true },
-    { "id": "headphones", "label": "Which headphones are you using? (make and model, if you know)", "type": "text", "required": false }
+    {
+      "id": "age",
+      "label": "Age range",
+      "type": "select",
+      "options": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+",
+        "Prefer not to say"
+      ],
+      "required": true
+    },
+    {
+      "id": "experience",
+      "label": "How would you describe your listening experience?",
+      "type": "radio",
+      "options": [
+        "No particular experience",
+        "I play an instrument or produce music",
+        "I work or study in audio"
+      ],
+      "required": true
+    },
+    {
+      "id": "hearing",
+      "label": "Do you have any known hearing problems?",
+      "type": "radio",
+      "options": [
+        "No",
+        "Yes",
+        "Prefer not to say"
+      ],
+      "required": true
+    },
+    {
+      "id": "headphones",
+      "label": "Which headphones are you using? (make and model, if you know)",
+      "type": "text",
+      "required": false
+    }
   ],
-  "headphoneCheck": { "enabled": true, "required": false },
-  "volumeCheck": { "enabled": true, "file": "audio/demo_reference.wav" },
+  "postQuestionnaire": [
+    {
+      "id": "noticed",
+      "label": "What differences did you notice, if any?",
+      "type": "textarea",
+      "required": false
+    }
+  ],
+  "headphoneCheck": {
+    "enabled": true,
+    "required": false
+  },
+  "volumeCheck": {
+    "enabled": true,
+    "file": "audio/demo_reference.wav"
+  },
   "randomiseBlocks": false,
   "results": {
     "endpoint": "",
@@ -44,11 +101,33 @@
           "title": "Clip 1",
           "reference": "audio/demo_reference.wav",
           "conditions": [
-            { "id": "mp3_128", "file": "audio/demo_mp3_128k.wav", "label": "MP3 128 kbit/s" },
-            { "id": "mp3_64", "file": "audio/demo_mp3_64k.wav", "label": "MP3 64 kbit/s" },
-            { "id": "mp3_32", "file": "audio/demo_mp3_32k.wav", "label": "MP3 32 kbit/s" },
-            { "id": "anchor_lp7k", "file": "audio/demo_anchor_lp7k.wav", "label": "Mid anchor (7 kHz low-pass)", "role": "anchor_mid" },
-            { "id": "anchor_lp3k5", "file": "audio/demo_anchor_lp3k5.wav", "label": "Low anchor (3.5 kHz low-pass)", "role": "anchor_low" }
+            {
+              "id": "mp3_128",
+              "file": "audio/demo_mp3_128k.wav",
+              "label": "MP3 128 kbit/s"
+            },
+            {
+              "id": "mp3_64",
+              "file": "audio/demo_mp3_64k.wav",
+              "label": "MP3 64 kbit/s"
+            },
+            {
+              "id": "mp3_32",
+              "file": "audio/demo_mp3_32k.wav",
+              "label": "MP3 32 kbit/s"
+            },
+            {
+              "id": "anchor_lp7k",
+              "file": "audio/demo_anchor_lp7k.wav",
+              "label": "Mid anchor (7 kHz low-pass)",
+              "role": "anchor_mid"
+            },
+            {
+              "id": "anchor_lp3k5",
+              "file": "audio/demo_anchor_lp3k5.wav",
+              "label": "Low anchor (3.5 kHz low-pass)",
+              "role": "anchor_low"
+            }
           ]
         }
       ]
@@ -62,7 +141,19 @@
       "allowNoPreference": true,
       "repeats": 2,
       "trials": [
-        { "id": "128_vs_64", "a": { "id": "mp3_128", "file": "audio/demo_mp3_128k.wav", "label": "MP3 128 kbit/s" }, "b": { "id": "mp3_64", "file": "audio/demo_mp3_64k.wav", "label": "MP3 64 kbit/s" } }
+        {
+          "id": "128_vs_64",
+          "a": {
+            "id": "mp3_128",
+            "file": "audio/demo_mp3_128k.wav",
+            "label": "MP3 128 kbit/s"
+          },
+          "b": {
+            "id": "mp3_64",
+            "file": "audio/demo_mp3_64k.wav",
+            "label": "MP3 64 kbit/s"
+          }
+        }
       ]
     },
     {
@@ -73,7 +164,19 @@
       "question": "Is X the same as A or B?",
       "repeats": 6,
       "trials": [
-        { "id": "ref_vs_128", "a": { "id": "reference", "file": "audio/demo_reference.wav", "label": "Reference" }, "b": { "id": "mp3_128", "file": "audio/demo_mp3_128k.wav", "label": "MP3 128 kbit/s" } }
+        {
+          "id": "ref_vs_128",
+          "a": {
+            "id": "reference",
+            "file": "audio/demo_reference.wav",
+            "label": "Reference"
+          },
+          "b": {
+            "id": "mp3_128",
+            "file": "audio/demo_mp3_128k.wav",
+            "label": "MP3 128 kbit/s"
+          }
+        }
       ]
     },
     {
@@ -86,7 +189,19 @@
       "gap": 0.5,
       "maxDuration": 3,
       "trials": [
-        { "id": "ref_vs_64", "a": { "id": "reference", "file": "audio/demo_reference.wav", "label": "Reference" }, "b": { "id": "mp3_64", "file": "audio/demo_mp3_64k.wav", "label": "MP3 64 kbit/s" } }
+        {
+          "id": "ref_vs_64",
+          "a": {
+            "id": "reference",
+            "file": "audio/demo_reference.wav",
+            "label": "Reference"
+          },
+          "b": {
+            "id": "mp3_64",
+            "file": "audio/demo_mp3_64k.wav",
+            "label": "MP3 64 kbit/s"
+          }
+        }
       ]
     }
   ]

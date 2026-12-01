@@ -21,13 +21,18 @@
     { id: 'hearing', label: 'Do you have any known hearing problems?', type: 'radio', options: ['No', 'Yes', 'Prefer not to say'], required: true },
     { id: 'headphones', label: 'Which headphones are you using? (make and model, if you know)', type: 'text', required: false },
   ];
+  const SUGGESTED_POST = [
+    { id: 'confidence', label: 'How confident are you in your answers overall?', type: 'radio', options: ['Very confident', 'Fairly confident', 'Not very confident', 'Not at all confident'], required: false },
+    { id: 'noticed', label: 'What differences did you notice, if any?', type: 'textarea', required: false },
+    { id: 'comments', label: 'Any other comments about the test?', type: 'textarea', required: false },
+  ];
   const CONSENT = 'This listening test is part of a research project at [organisation]. Taking part is voluntary and you can stop at any time by closing this page. Your answers are anonymous: we do not record your name or IP address. The results will be stored securely and used only for this project.\n\nPlease keep the volume at a comfortable level. If you have any questions, contact the researcher using the details below.';
   const blank = () => ({
     version: 1, id: 'my-listening-test', title: 'My listening test',
     intro: 'Thank you for taking part. You will listen to short audio clips and tell us what you hear.',
     researcher: { name: '', email: '', institution: '' }, duration: 'about 15 minutes', askParticipantId: false,
     consent: { enabled: true, text: CONSENT, statements: ['I have read the information above and agree to take part.', 'I am 18 or over.'] },
-    questionnaire: clone(SUGGESTED),
+    questionnaire: clone(SUGGESTED), postQuestionnaire: [],
     headphoneCheck: { enabled: true, required: false }, volumeCheck: { enabled: true, file: '' },
     randomiseBlocks: false, results: { endpoint: '', allowDownload: true },
     finish: "That's everything. Thank you very much for your time!", blocks: [],
@@ -44,6 +49,7 @@
     c = Object.assign({}, d, c);
     ['researcher', 'consent', 'headphoneCheck', 'volumeCheck', 'results'].forEach((k) => { c[k] = Object.assign({}, d[k], c[k] || {}); });
     c.questionnaire = Array.isArray(c.questionnaire) ? c.questionnaire : [];
+    c.postQuestionnaire = Array.isArray(c.postQuestionnaire) ? c.postQuestionnaire : [];
     c.blocks = (Array.isArray(c.blocks) ? c.blocks : []).map((b) => {
       b = Object.assign({}, BLOCK_DEFAULTS[b.type] || {}, b);
       b.trials = Array.isArray(b.trials) ? b.trials : [];
@@ -220,10 +226,10 @@
     const refd = referencedFiles(); refd.forEach((p) => names.add(fileName(p)));
     return [...names].sort((a, b) => a.localeCompare(b));
   };
-  function referencedFiles() {
+  function referencedFiles(c = cfg) {
     const out = new Set();
-    if (cfg.volumeCheck.file) out.add(cfg.volumeCheck.file);
-    cfg.blocks.forEach((b) => b.trials.forEach((t) => {
+    if (c.volumeCheck && c.volumeCheck.file) out.add(c.volumeCheck.file);
+    (c.blocks || []).forEach((b) => (b.trials || []).forEach((t) => {
       if (b.type === 'mushra') { if (t.reference) out.add(t.reference); t.conditions.forEach((c) => c.file && out.add(c.file)); }
       else ['a', 'b'].forEach((s) => t[s] && t[s].file && out.add(t[s].file));
     }));
@@ -247,21 +253,22 @@
   }
   const fileOpts = (blankLabel = 'Choose a file…') => `<option value="">${blankLabel}</option>` + libNames().map((n) => `<option value="audio/${esc(n)}">${esc(n)}</option>`).join('');
 
-  function renderQuestions() {
-    $('#questions').innerHTML = cfg.questionnaire.map((q, i) => `
+  function renderQuestions() { renderQuestionList('questionnaire', '#questions'); renderQuestionList('postQuestionnaire', '#post-questions'); }
+  function renderQuestionList(L, host) {
+    $(host).innerHTML = cfg[L].map((q, i) => `
       <div class="q-row">
         <div class="q-main">
-          <label class="field">Question ${i + 1}<input data-path="questionnaire.${i}.label"></label>
+          <label class="field">Question ${i + 1}<input data-path="${L}.${i}.label"></label>
           <div class="q-opts">
-            <label class="field">Answer type<select data-path="questionnaire.${i}.type" data-rerender>
+            <label class="field">Answer type<select data-path="${L}.${i}.type" data-rerender>
               <option value="text">Short text</option><option value="textarea">Long text</option><option value="number">Number</option>
               <option value="select">Drop-down list</option><option value="radio">Pick one</option><option value="checkbox">Tick any</option></select></label>
-            <label class="field">Column name <span class="muted">(results)</span><input data-path="questionnaire.${i}.id" data-kind="slug"></label>
-            <label class="check"><input type="checkbox" data-path="questionnaire.${i}.required" data-kind="bool"> Required</label>
+            <label class="field">Column name <span class="muted">(results: q_${L === 'postQuestionnaire' ? 'post_' : ''}…)</span><input data-path="${L}.${i}.id" data-kind="slug"></label>
+            <label class="check"><input type="checkbox" data-path="${L}.${i}.required" data-kind="bool"> Required</label>
           </div>
-          ${['select', 'radio', 'checkbox'].includes(q.type) ? `<label class="field">Choices <span class="muted">(one per line)</span><textarea data-path="questionnaire.${i}.options" data-kind="lines" rows="3"></textarea></label>` : ''}
+          ${['select', 'radio', 'checkbox'].includes(q.type) ? `<label class="field">Choices <span class="muted">(one per line)</span><textarea data-path="${L}.${i}.options" data-kind="lines" rows="3"></textarea></label>` : ''}
         </div>
-        <div class="row-tools"><button class="small-btn" data-act="qUp" data-i="${i}" title="Move up">&uarr;</button><button class="small-btn" data-act="qDel" data-i="${i}" title="Remove">&times;</button></div>
+        <div class="row-tools"><button class="small-btn" data-act="qUp" data-list="${L}" data-i="${i}" title="Move up">&uarr;</button><button class="small-btn" data-act="qDel" data-list="${L}" data-i="${i}" title="Remove">&times;</button></div>
       </div>`).join('') || '<p class="muted small">No questions.</p>';
   }
 
@@ -359,11 +366,11 @@
       if (!o.label || o._auto) { o.label = stem(v); o._auto = true; }
     }
     if (/\.label$/.test(el.dataset.path) && ev.type === 'input') { const o = getP(cfg, el.dataset.path.replace(/\.label$/, '')); if (o) delete o._auto; }
-    if (/questionnaire\.\d+\.label$/.test(el.dataset.path)) {   // keep the column name in step with the question until it's edited
+    if (/^(questionnaire|postQuestionnaire)\.\d+\.label$/.test(el.dataset.path)) {   // keep the column name in step with the question until it's edited
       const q = getP(cfg, el.dataset.path.replace(/\.label$/, ''));
       if (!q.id || q._autoId) { q.id = slug(v).slice(0, 24); q._autoId = true; const idEl = $(`[data-path="${el.dataset.path.replace(/label$/, 'id')}"]`); if (idEl) idEl.value = q.id; }
     }
-    if (/questionnaire\.\d+\.id$/.test(el.dataset.path)) delete getP(cfg, el.dataset.path.replace(/\.id$/, ''))._autoId;
+    if (/^(questionnaire|postQuestionnaire)\.\d+\.id$/.test(el.dataset.path)) delete getP(cfg, el.dataset.path.replace(/\.id$/, ''))._autoId;
     save();
     if ('rerender' in el.dataset && ev.type === 'change') render();
   }
@@ -376,10 +383,12 @@
       if (!el.checked && k >= 0) tr.conditions.splice(k, 1);
       save(); render(); return;
     }
-    if (a === 'addQuestion') cfg.questionnaire.push({ id: '', label: '', type: 'text', required: false, _autoId: true });
-    else if (a === 'addSuggested') SUGGESTED.forEach((q) => { if (!cfg.questionnaire.some((x) => x.id === q.id)) cfg.questionnaire.push(clone(q)); });
-    else if (a === 'qUp' && i > 0) cfg.questionnaire.splice(i - 1, 0, cfg.questionnaire.splice(i, 1)[0]);
-    else if (a === 'qDel') cfg.questionnaire.splice(i, 1);
+    const QL = cfg[el.dataset.list === 'postQuestionnaire' ? 'postQuestionnaire' : 'questionnaire'];
+    if (a === 'addQuestion') QL.push({ id: '', label: '', type: 'text', required: false, _autoId: true });
+    else if (a === 'addSuggested') (el.dataset.list === 'postQuestionnaire' ? SUGGESTED_POST : SUGGESTED).forEach((q) => { if (!QL.some((x) => x.id === q.id)) QL.push(clone(q)); });
+    else if (a === 'qUp' && i > 0) QL.splice(i - 1, 0, QL.splice(i, 1)[0]);
+    else if (a === 'qDel') QL.splice(i, 1);
+    else if (a === 'useEstimate') { cfg.duration = estimateText(); }
     else if (a === 'addBlock') {
       const ty = el.dataset.type, n = cfg.blocks.filter((b) => b.type === ty).length;
       const b = Object.assign({ type: ty, id: `${ty}${n ? n + 1 : ''}` }, clone(BLOCK_DEFAULTS[ty]), { trials: [] });
@@ -411,10 +420,10 @@
     const a = L(t.a.file), bb = L(t.b.file);
     return t.a.file && t.b.file ? [[fileName(t.b.file), a != null && bb != null ? a - bb : null]] : [];
   }
-  function exportConfig() {
-    const c = clone(cfg);
+  function exportConfig(src = cfg) {
+    const c = clone(src);
     const strip = (o) => { if (Array.isArray(o)) o.forEach(strip); else if (o && typeof o === 'object') Object.keys(o).forEach((k) => { if (k.startsWith('_')) delete o[k]; else strip(o[k]); }); };
-    c.questionnaire.forEach((q, i) => { if (!q.id) q.id = slug(q.label).slice(0, 24) || `q${i + 1}`; });
+    [c.questionnaire, c.postQuestionnaire].forEach((list) => list.forEach((q, i) => { if (!q.id) q.id = slug(q.label).slice(0, 24) || `q${i + 1}`; }));
     c.blocks.forEach((b, bi) => {
       b.id = b.id || `block${bi + 1}`;
       b.trials.forEach((t, ti) => {
@@ -444,6 +453,11 @@
     if (!cfg.results.endpoint) add('warn', 'No Google Sheet is connected (step 5). Results will only reach you if participants download them and email them to you.');
     else if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(cfg.results.endpoint.trim())) add('warn', 'The Sheet URL doesn\'t look like a web-app URL (https://script.google.com/macros/s/…/exec).');
     if (!cfg.blocks.length) add('error', 'Add at least one listening part (step 4).');
+    [['questionnaire', 'before'], ['postQuestionnaire', 'after']].forEach(([L, when]) => {
+      const ids = cfg[L].map((q) => q.id).filter(Boolean), dup = ids.filter((x, k) => ids.indexOf(x) !== k);
+      if (dup.length) add('error', `Two questions ${when} the test have the same column name (${[...new Set(dup)].join(', ')}). Give each a different one.`);
+      cfg[L].forEach((q, k) => { if (!q.label) add('warn', `Question ${k + 1} ${when} the test has no text.`); });
+    });
     const info = (p) => lib.get(fileName(p));
     const notAdded = new Set();
     cfg.blocks.forEach((b, bi) => {
@@ -487,7 +501,60 @@
       ? `<ul class="checks">${cs.map(([l, m]) => `<li class="${l}"><span>${icon[l]}</span>${esc(m)}</li>`).join('')}</ul>`
       : '<p class="ok-txt">&#10003; Everything looks good.</p>';
     $('#json-out').textContent = JSON.stringify(exportConfig(), null, 2);
+    const e = estimate();
+    $('#dur-est').innerHTML = cfg.blocks.length ? `Estimated time: <b>${e.lo}&ndash;${e.hi} minutes</b>${e.unknown ? ` <span class="muted">(${e.unknown} file${e.unknown > 1 ? 's' : ''} not in the list in step 1, counted as 10 s)</span>` : ''}. Pilot it to check.` : '';
+    $('#use-est').hidden = !cfg.blocks.length || cfg.duration === estimateText();
   }
+
+  /* ================================================================== duration estimate */
+  // Rough rules of thumb: people loop short sections rather than playing long clips in full.
+  function estimate() {
+    let sec = 0, unknown = 0;
+    const d = (p) => { const e = lib.get(fileName(p)); if (!e || !e.duration) { unknown++; return 10; } return Math.min(e.duration, 20); };
+    if (cfg.consent.enabled) sec += 60;
+    sec += 15 * (cfg.questionnaire.length + cfg.postQuestionnaire.length);
+    if (cfg.volumeCheck.enabled) sec += 30;
+    if (cfg.headphoneCheck.enabled) sec += 60;
+    cfg.blocks.forEach((b) => {
+      sec += 20;
+      b.trials.forEach((t) => {
+        if (b.type === 'mushra') sec += 20 + 2.5 * d(t.reference) * (t.conditions.length + (b.hiddenReference ? 2 : 1));
+        else {
+          const L = d(t.a.file), reps = Math.max(1, b.repeats || 1);
+          const per = b.type === 'ab' ? 3 * L + 8 : b.type === 'abx' ? 4.5 * L + 8 : 1.3 * (3 * Math.min(L, b.maxDuration || 1e9) + 2 * (b.gap ?? 0.5)) + 6;
+          sec += per * reps;
+        }
+      });
+    });
+    const m = sec / 60;
+    return { lo: Math.max(1, Math.round(m * 0.8)), hi: Math.max(2, Math.round(m * 1.3)), mid: m, unknown };
+  }
+  function estimateText() { const { mid } = estimate(); const r = mid < 10 ? Math.max(1, Math.round(mid)) : Math.round(mid / 5) * 5; return `about ${r} minutes`; }
+
+  /* ================================================================== check the published site */
+  $('#check-site').addEventListener('click', async () => {
+    const st = $('#site-state'), out = [], add = (l, m) => out.push([l, m]);
+    st.innerHTML = '<p class="small muted">Checking…</p>';
+    let live = null;
+    try {
+      const r = await fetch('config.json', { cache: 'no-store' });
+      if (!r.ok) add('error', `config.json could not be loaded from this site (error ${r.status}).`);
+      else { try { live = JSON.parse(await r.text()); } catch (e) { add('error', 'The config.json on the site is not valid JSON. Copy it from the builder and commit it again.'); } }
+    } catch (e) { add('error', 'Could not reach this site.'); }
+    if (live) {
+      // compare after filling in defaults the same way, so an unchanged test isn't reported as different
+      if (JSON.stringify(exportConfig(normalise(clone(live)))) === JSON.stringify(exportConfig())) add('ok', 'The site has the same config.json as the builder.');
+      else add('warn', 'The config.json on the site is different from the builder. If you have just committed, wait a minute and check again. Otherwise copy config.json and commit it again, or press "Load this project\'s config.json" if the version on the site is the one you want.');
+      const files = [...referencedFiles(live)], missing = [];
+      await Promise.all(files.map(async (p) => {
+        try { const r = await fetch(p, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) missing.push(`${p} (error ${r.status})`); } catch (e) { missing.push(p); }
+      }));
+      if (missing.length) add('error', `${missing.length} of ${files.length} audio files are missing from the site: ${missing.join(', ')}. Upload them to the audio folder (names are case-sensitive).`);
+      else add('ok', `All ${files.length} audio files that the test uses are on the site.`);
+    }
+    const icon = { error: '&#10007;', warn: '!', ok: '&#10003;' };
+    st.innerHTML = `<ul class="checks">${out.map(([l, m]) => `<li class="${l}"><span>${icon[l]}</span>${esc(m)}</li>`).join('')}</ul>`;
+  });
 
   /* ================================================================== preview, copy, download */
   $('#preview').addEventListener('click', () => {
@@ -514,7 +581,11 @@
     try {
       const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'ping' }) });
       const j = await r.json();
-      st.innerHTML = j.ok ? `<span class="ok-txt">&#10003; Connected to your Sheet "${esc(j.sheet || '')}".</span>` : `<span class="bad">The script replied with an error: ${esc(j.error)}</span>`;
+      if (!j.ok) st.innerHTML = `<span class="bad">The script replied with an error: ${esc(j.error)}</span>`;
+      else if (j.testId && j.testId !== cfg.id) st.innerHTML = `<span class="bad">Connected to "${esc(j.sheet || '')}", but that Sheet only accepts the test "${esc(j.testId)}" and this test's ID is "${esc(cfg.id)}". Results would be rejected: change TEST_ID in the script (and deploy a new version), or change the Test ID in step 2.</span>`;
+      else st.innerHTML = `<span class="ok-txt">&#10003; Connected to your Sheet "${esc(j.sheet || '')}"${j.testId ? ', locked to this test' : ''}.</span>` +
+        (j.testId === undefined ? ' <span class="muted">This Sheet has an older copy of the script: paste in the latest <code>Code.gs</code> and deploy a new version for the extra checks.</span>'
+          : !j.testId ? ` <span class="muted">Tip: set <code>TEST_ID = '${esc(cfg.id)}'</code> at the top of the script so the Sheet only accepts this test.</span>` : '');
     } catch (e) {
       st.innerHTML = '<span class="bad">No answer. Check that: the URL ends in <code>/exec</code>; "Who has access" is set to <b>Anyone</b>; you clicked Authorise. If you changed the script, make a <b>new</b> deployment and use its URL.</span>';
     }

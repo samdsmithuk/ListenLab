@@ -47,7 +47,7 @@ dl.types dd { margin: 0; color: var(--muted); }
 ul.checks { list-style: none; padding: 0; margin: 0 0 12px; }
 ul.checks li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 ul.checks li span { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 800; font-size: .8rem; color: #fff; }
-ul.checks li.error span { background: #c2412d; } ul.checks li.warn span { background: #d08a12; } ul.checks li.info span { background: var(--accent); }
+ul.checks li.error span { background: #c2412d; } ul.checks li.ok span { background: var(--ok); } ul.checks li.warn span { background: #d08a12; } ul.checks li.info span { background: var(--accent); }
 pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; max-height: 420px; font-size: .8rem; }
 
 .cite-foot { max-width: 1080px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: .82rem; border-top: 1px solid var(--line); }
@@ -69,3 +69,5 @@ table.stats th { color: var(--muted); font-weight: 600; }
   .grid2, .grid3, .q-opts { grid-template-columns: 1fr; }
   .cond { grid-template-columns: 1fr; }
 }
+
+.est-row { margin-top: -4px; }

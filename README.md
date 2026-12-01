@@ -35,6 +35,10 @@ Supported test types:
 > (piloting with friends counts too). Your information and consent page must match what was approved: who you are, what participants will do, what data you keep and where
 > (your Google Sheet), how long you keep it, and that they can stop at any time. Don't collect anything that identifies people, such as names
 > or email addresses, unless your approval covers it. The test doesn't record names, emails or IP addresses.
+>
+> **Withdrawal.** At the end, each participant is shown a short **participant code** (their `session_id`) and asked to quote it
+> if they later want their answers removed. To remove someone, delete the rows with that `session_id` from both tabs of your Sheet
+> (and any CSV file they emailed you). Mention this in your information text.
 
 ---
 
@@ -97,13 +101,17 @@ Tips for the files:
 1. Open **`https://<your-username>.gitlab.io/<project-name>/builder.html`**.
 2. Drag the same audio files onto **1. Audio files**. The builder checks them and warns you about anything odd (different lengths or sample rates,
    clipping). Nothing is uploaded: this is only for checking and the preview.
-3. Fill in steps 2–5: your details, the consent text (match your approved information sheet), the questionnaire, and one or more listening parts.
+3. Fill in steps 2–5: your details, the consent text (match your approved information sheet), the questions before the test (and, if you like,
+   after it), and one or more listening parts. Under your details, the builder estimates how long the test takes: **Use this** copies it into
+   "How long it takes". Pilot the test to check the estimate.
    - **MUSHRA:** one trial per reference clip. Tick the versions to rate. A hidden reference is added automatically. **Make ITU anchors** creates the
      3.5 kHz (low) and 7 kHz (mid) low-pass anchors from your reference. Download them with **Download the generated files** and upload them to `audio` too.
    - **A/B, ABX, AXB:** one trial per pair of files. Set **Repeats**. The test balances which version appears as A, and what X is, for you.
 4. Press **Preview the test** and take it from start to finish. The preview uses the files on your computer and sends nothing.
 5. Press **Copy config.json**. In your GitLab project, open **`config.json`** → **Edit** → **Edit single file**, select everything, paste,
    and click **Commit changes**.
+6. Wait for the site to rebuild (about a minute), open the builder **from your test's web address**, and press **Check the published site**
+   (in step 6 of the builder). It confirms the site has your latest `config.json` and that every audio file the test needs is there.
 
 Your work in the builder is saved in your browser, so you can come back to it later. **Load this project's config.json** reloads what is in GitLab.
 
@@ -123,16 +131,27 @@ This is where your results will go. It takes about five minutes, once.
 7. In the Test builder, paste it into **5. Where the results go** and press **Test the connection**. You should see "Connected to your Sheet".
    Then copy `config.json` into GitLab again (step 3.5).
 
+**Optional, but a good idea:** lock the Sheet to your test. Near the top of the script, change `var TEST_ID = '';` to your Test ID from
+step 2 of the builder, e.g. `var TEST_ID = 'my-listening-test';`, then deploy a new version (see the notes below). The Sheet then rejects
+results from any other test, so a second test can't write into it by mistake.
+
+The web-app URL is visible to anyone who looks inside your public test, so the script also checks everything it receives. It only accepts
+data that looks like results from a listening test, with limits on size, and it never runs or stores spreadsheet formulas. That stops stray
+and junk data. It can't stop someone who deliberately sends fake but well-formed results, so check your data before you analyse it.
+
 When people take the test, two tabs appear in your Sheet:
 
 - **Results:** one row per rating or answer, sent after each part of the test.
-- **Participants:** one row per person, with their questionnaire answers, headphone check result and whether they finished.
+- **Participants:** one row per person, with their questionnaire answers (including any questions after the test), headphone check
+  result and whether they finished.
 
 Notes:
 
 - If your organisation's Google account won't let you choose **Anyone**, use a personal Gmail account instead. If your study has ethical approval,
   check that this matches what you said about where the data is stored.
 - If you edit the script later, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. That keeps the same URL.
+- **Set up before version 1.1?** Paste in the latest `Code.gs` and deploy a new version to get the extra checks. **Test the connection**
+  in the builder tells you if your Sheet has an older copy.
 - Participants can also download their answers at the end, as a back-up. If saving fails, they're asked to email the file to you.
 
 ## Step 5: Try it, then share it
@@ -206,7 +225,8 @@ groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
 | `x_is`, `answer`, `correct` | ABX/AXB: which version X really was, the answer, and 1 if correct |
 | `trial_s`, `comment` | Time spent on the trial, and any comment |
 | `headphone_pass`, `practice` | 1/0 flags used by the analysis |
-| `q_…` | The participant's questionnaire answers (one column per question) |
+| `q_…` | The participant's answers to the questions before the test (one column per question) |
+| `q_post_…` | Answers to the questions after the test. These are in the **Participants** tab, and in CSV files that participants download |
 
 ## Troubleshooting
 
@@ -232,6 +252,7 @@ apps-script/Code.gs                            paste into Google Apps Script (st
 examples/example-results.csv                   made-up results for trying the analysis
 tools/                                         Python scripts that made the demo audio and example results (not needed)
 LICENSE, CITATION.cff                          the MIT licence, and how to cite this tool
+CHANGELOG.md                                   what changed in each version
 .gitlab-ci.yml                                 publishes the site with GitLab Pages (don't change; GitHub ignores it)
 .nojekyll                                      tells GitHub Pages to serve the files as they are (don't delete)
 ```
@@ -243,7 +264,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.1.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -252,7 +273,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
   author    = {Smith, Samuel},
   title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
-  version   = {1.0.0},
+  version   = {1.1.0},
   publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }

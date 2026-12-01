@@ -215,7 +215,7 @@
   function normalise(c) {
     c.id = String(c.id || c.title || 'listening-test').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'test';
     c.results = c.results || {}; c.researcher = c.researcher || {};
-    c.consent = c.consent || { enabled: false }; c.questionnaire = c.questionnaire || [];
+    c.consent = c.consent || { enabled: false }; c.questionnaire = c.questionnaire || []; c.postQuestionnaire = c.postQuestionnaire || [];
     c.blocks.forEach((b, i) => {
       b.id = b.id || `block${i + 1}`;
       b.trials.forEach((t, j) => {
@@ -278,9 +278,9 @@
   let S = null;                         // { session, plan, stage, pos, rows }
   const KEY = () => `lt-progress-${CFG.id}`;
   const save = () => { if (S && !PREVIEW) store.set(KEY(), S); };
-  const STAGES = () => ['consent', 'questions', 'volume', 'hpcheck', 'blocks', 'finish'].filter((s) =>
+  const STAGES = () => ['consent', 'questions', 'volume', 'hpcheck', 'blocks', 'postquestions', 'finish'].filter((s) =>
     (s === 'consent' ? CFG.consent.enabled : s === 'questions' ? CFG.questionnaire.length : s === 'volume' ? CFG.volumeCheck && CFG.volumeCheck.enabled
-      : s === 'hpcheck' ? CFG.headphoneCheck && CFG.headphoneCheck.enabled : true));
+      : s === 'hpcheck' ? CFG.headphoneCheck && CFG.headphoneCheck.enabled : s === 'postquestions' ? CFG.postQuestionnaire.length : true));
 
   function planItems(b) {
     if (b.type === 'mushra') {
@@ -330,7 +330,8 @@
     S.stage = i; save();
     const st = STAGES()[i];
     if (st === 'consent') showConsent();
-    else if (st === 'questions') showQuestions();
+    else if (st === 'questions') showQuestions('pre');
+    else if (st === 'postquestions') showQuestions('post');
     else if (st === 'volume') showVolume();
     else if (st === 'hpcheck') showHeadphoneCheck();
     else if (st === 'blocks') runBlock();
@@ -383,13 +384,20 @@
   }
 
   /* ------------------------------------------------------------------ questionnaire */
-  function showQuestions() {
+  // The same screen asks the questions before the listening ('pre') and after it ('post').
+  // Answers after the test are saved as q_post_<id>, so they can't clash with the ones before.
+  function showQuestions(which = 'pre') {
+    const list = which === 'post' ? CFG.postQuestionnaire : CFG.questionnaire, prefix = which === 'post' ? 'post_' : '';
+    const key = (q, i) => prefix + (q.id || `q${i + 1}`);
+    $('#questions h1').textContent = which === 'post' ? 'A few last questions' : 'About you';
+    $('#questions .lead').textContent = which === 'post' ? 'The listening is finished. Just a few questions about it.' : 'A few short questions before the listening starts.';
+    $('#q-next').textContent = which === 'post' ? 'Finish' : 'Continue';
     const f = $('#q-form');
-    f.innerHTML = CFG.questionnaire.map((q, i) => {
+    f.innerHTML = list.map((q, i) => {
       const id = `q_${i}`, req = q.required ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>';
       const opts = q.options || [];
       if (q.type === 'select') return `<label class="field" data-q="${i}">${esc(q.label)}${req}<select id="${id}"><option value="">Choose…</option>${opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select></label>`;
-      if (q.type === 'radio' || q.type === 'checkbox') return `<fieldset class="field" data-q="${i}"><legend>${esc(q.label)}${req}</legend>${opts.map((o, k) => `<label class="check"><input type="${q.type}" name="${id}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</fieldset>`;
+      if (q.type === 'radio' || q.type === 'checkbox') return `<fieldset class="field" data-q="${i}"><legend>${esc(q.label)}${req}</legend>${opts.map((o) => `<label class="check"><input type="${q.type}" name="${id}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</fieldset>`;
       if (q.type === 'textarea') return `<label class="field" data-q="${i}">${esc(q.label)}${req}<textarea id="${id}" rows="3"></textarea></label>`;
       return `<label class="field" data-q="${i}">${esc(q.label)}${req}<input id="${id}" type="${q.type === 'number' ? 'number' : 'text'}" autocomplete="off"></label>`;
     }).join('');
@@ -399,20 +407,23 @@
       return $(`#q_${i}`, f).value.trim();
     };
     // restore earlier answers when resuming
-    CFG.questionnaire.forEach((q, i) => {
-      const v = S.answers[q.id || `q${i + 1}`]; if (!v) return;
+    list.forEach((q, i) => {
+      const v = S.answers[key(q, i)]; if (!v) return;
       if (q.type === 'radio' || q.type === 'checkbox') $$(`input[name="q_${i}"]`, f).forEach((c) => { c.checked = String(v).split('; ').includes(c.value); });
       else $(`#q_${i}`, f).value = v;
     });
     $('#q-next').onclick = () => {
       let missing = 0;
-      CFG.questionnaire.forEach((q, i) => {
+      list.forEach((q, i) => {
         const v = value(q, i), el = $(`[data-q="${i}"]`, f);
         el.classList.toggle('bad', !!q.required && !v); if (q.required && !v) missing++;
-        S.answers[q.id || `q${i + 1}`] = v;
+        S.answers[key(q, i)] = v;
       });
       if (missing) { $('#q-todo').textContent = `Please answer the ${missing} question${missing > 1 ? 's' : ''} marked in red`; $('.bad', f).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       Object.entries(S.answers).forEach(([k, v]) => { S.session[`q_${k}`] = v; });
+      if (which === 'post') {   // the listening rows were sent already; add these answers to the downloadable copy
+        list.forEach((q, i) => { const k = `q_${key(q, i)}`; S.rows.forEach((r) => { r[k] = S.answers[key(q, i)]; }); });
+      }
       enqueue({ kind: 'session', session: S.session });
       nextStage();
     };
@@ -860,6 +871,10 @@
     $('#f-text').innerHTML = S.session.screened_out ? '' : prose(CFG.finish || 'That\'s everything. Thank you very much for taking part!');
     const dl = $('#f-download'), retry = $('#f-retry'), msg = $('#f-save-msg'), allowDl = CFG.results.allowDownload !== false;
     dl.onclick = download; retry.onclick = () => finishSave();
+    $('#f-code-val').textContent = S.session.session_id;      // lets a participant withdraw later
+    $('#f-code-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(S.session.session_id); $('#f-code-copy').textContent = 'Copied'; } catch (e) { }
+    };
     show('finish');
     const r = CFG.researcher;
     if (PREVIEW) { msg.innerHTML = '<b>Preview:</b> nothing was saved. You can download the answers to check the results file.'; dl.hidden = false; return; }

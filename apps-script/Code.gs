@@ -13,26 +13,60 @@
 
 var RESULTS = 'Results';
 var PARTICIPANTS = 'Participants';
-var MAX_ROWS = 5000;   // per request: a safety limit
+
+// Optional: put your Test ID here (from the Test builder, step 2) so this Sheet only accepts
+// results from that test, e.g.  var TEST_ID = 'my-listening-test';
+var TEST_ID = '';
+
+// Safety limits. Anyone can find the web-app URL in a public test, so the script only accepts
+// data that looks like listening-test results, and never more than this in one request.
+var MAX_ROWS = 2000, MAX_COLUMNS = 150, MAX_TEXT = 5000;
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);   // several participants may finish at the same moment
     var data = JSON.parse(e.postData.contents);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName() });
-    if (data.rows && data.rows.length) {
-      if (data.rows.length > MAX_ROWS) throw new Error('Too many rows in one request');
-      appendRows(tab(ss, RESULTS), data.rows);
-    }
-    if (data.session && data.session.session_id) upsert(tab(ss, PARTICIPANTS), data.session, 'session_id');
+    if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName(), testId: TEST_ID || null });
+    var rows = check(data);
+    lock.waitLock(30000);   // several participants may finish at the same moment
+    if (rows.length) appendRows(tab(ss, RESULTS), rows);
+    if (data.session) upsert(tab(ss, PARTICIPANTS), clean(data.session), 'session_id');
     return json({ ok: true });
   } catch (err) {
-    return json({ ok: false, error: String(err) });
+    return json({ ok: false, error: String(err && err.message || err) });
   } finally {
     try { lock.releaseLock(); } catch (e) { }
   }
+}
+
+/** Reject anything that isn't results from this kind of test. Returns the cleaned rows. */
+function check(data) {
+  if (!data || (data.kind !== 'rows' && data.kind !== 'session')) throw new Error('Unknown request');
+  var s = data.session;
+  if (!s || typeof s !== 'object' || !/^[a-z0-9]{3,32}$/.test(String(s.session_id || ''))) throw new Error('Missing or invalid session');
+  if (TEST_ID && s.test_id !== TEST_ID) throw new Error('This Sheet only accepts results from the test "' + TEST_ID + '"');
+  var rows = data.rows || [];
+  if (!Array.isArray(rows)) throw new Error('Rows must be a list');
+  if (rows.length > MAX_ROWS) throw new Error('Too many rows in one request');
+  return rows.map(function (r) {
+    if (!r || typeof r !== 'object' || r.session_id !== s.session_id || r.test_id !== s.test_id || !r.block_type) throw new Error('Invalid row');
+    return clean(r);
+  });
+}
+
+/** Keep only sensible column names and cut very long values. */
+function clean(o) {
+  var keys = Object.keys(o);
+  if (keys.length > MAX_COLUMNS) throw new Error('Too many columns');
+  var out = {};
+  keys.forEach(function (k) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(k)) throw new Error('Invalid column name');
+    var v = o[k];
+    if (typeof v === 'string' && v.length > MAX_TEXT) v = v.slice(0, MAX_TEXT);
+    out[k] = v;
+  });
+  return out;
 }
 
 /** Opening the web-app URL in a browser shows this: a quick way to check the deployment works. */

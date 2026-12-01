@@ -66,6 +66,7 @@
       <label class="field">Organisation / department <span class="muted">(optional)</span><input data-path="researcher.institution"></label>
       <label class="field">Test ID <span class="muted">(short, no spaces: used in results files)</span><input data-path="id" data-kind="slug"></label>
     </div>
+    <div class="actions est-row"><span id="dur-est" class="small"></span><button class="small-btn" data-act="useEstimate" id="use-est" hidden>Use this</button></div>
     <label class="field">Welcome text <span class="muted">(what participants read first; leave a blank line between paragraphs)</span>
       <textarea data-path="intro" rows="4"></textarea></label>
     <label class="field">Thank-you message <span class="muted">(shown at the end)</span><textarea data-path="finish" rows="2"></textarea></label>
@@ -85,7 +86,11 @@
     <h3>Questionnaire</h3>
     <p class="muted small">Keep it short, and only ask what you will use in your analysis.</p>
     <div id="questions"></div>
-    <div class="actions"><button data-act="addQuestion">+ Add a question</button><button data-act="addSuggested">+ Add the suggested questions</button></div>
+    <div class="actions"><button data-act="addQuestion" data-list="questionnaire">+ Add a question</button><button data-act="addSuggested" data-list="questionnaire">+ Add the suggested questions</button></div>
+    <h3>Questions after the test <span class="muted">(optional)</span></h3>
+    <p class="muted small">Asked once the listening is finished: for example how confident people were, or what they noticed.</p>
+    <div id="post-questions"></div>
+    <div class="actions"><button data-act="addQuestion" data-list="postQuestionnaire">+ Add a question</button><button data-act="addSuggested" data-list="postQuestionnaire">+ Add the suggested questions</button></div>
     <h3>Checks</h3>
     <label class="check"><input type="checkbox" data-path="volumeCheck.enabled" data-kind="bool"> Volume setting page
       <span class="muted">(participants set a comfortable level before the test starts)</span></label>
@@ -144,12 +149,17 @@
       <li>Open <code>config.json</code> in your project <span id="gl-config"></span>, click <b>Edit</b>, select everything, paste, and click <b>Commit changes</b>.</li>
       <li>Wait about a minute for the site to rebuild, then open your test's link and take it yourself from start to finish. Check a row arrives in your Sheet.</li>
     </ol>
+    <h3>After publishing</h3>
+    <p class="small">Once the site has rebuilt, check that it has your latest <code>config.json</code> and that every audio file it needs is there.
+      Do this from your test's own web address.</p>
+    <div class="actions"><button id="check-site">Check the published site</button></div>
+    <div id="site-state"></div>
     <details><summary>Show config.json</summary><pre class="code" id="json-out"></pre></details>
   </section>
 </main>
 
 <footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
+  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.1.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
 
 <script src="builder.js"></script>
 </body>

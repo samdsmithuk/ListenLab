@@ -286,3 +286,4 @@ button.sample.big-sample.x { border-style: dashed; border-width: 2px; }
   .pair-buttons { gap: 12px; }
   .progress { width: 90px; }
 }
+.code-card .pcode { font: 700 1.35rem ui-monospace, Consolas, monospace; letter-spacing: .06em; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; padding: 4px 12px; margin-right: 6px; user-select: all; }
