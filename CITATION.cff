@@ -9,7 +9,7 @@ authors:
 version: 1.0.0
 date-released: 2026-12-01
 license: MIT
-repository-code: "https://gitlab.com/SamDSmithUK/listenlab"
+repository-code: "https://gitlab.com/SamDSmithUK/ListenLab"
 url: "https://samdsmithuk.gitlab.io/listenlab/"
 abstract: >-
   A free, ready-made online listening test that runs from a static website

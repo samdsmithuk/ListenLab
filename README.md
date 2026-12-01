@@ -59,7 +59,7 @@ Every time you commit a change, the site rebuilds itself within a minute or two.
 You can run the test from GitHub rather than GitLab. Everything else (the builder, the Google Sheet, the analysis) works the same way.
 
 1. Sign in to [github.com](https://github.com) (a free account is fine).
-2. Click **+** (top right) → **Import repository**. For the URL of the old repository, paste `https://gitlab.com/SamDSmithUK/listenlab.git`.
+2. Click **+** (top right) → **Import repository**. For the URL of the old repository, paste `https://gitlab.com/SamDSmithUK/ListenLab.git`.
    Choose a name, e.g. `codec-listening-test`, set it to **Public**, and click **Begin import**. It takes a minute or two.
 3. In your new repository, go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**,
    choose **main** and **/ (root)**, and click **Save**.
@@ -243,7 +243,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/listenlab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -254,7 +254,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
   year      = {2026},
   version   = {1.0.0},
   publisher = {Department of Computer Science, Birmingham City University},
-  url       = {https://gitlab.com/SamDSmithUK/listenlab}
+  url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }
 ```
 
