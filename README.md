@@ -1,4 +1,4 @@
-# Listening test template: MUSHRA, A/B, ABX and AXB
+# ListenLab: MUSHRA, A/B, ABX and AXB listening tests in the browser
 
 A ready-made online listening test for audio research, teaching and student projects. It runs from your own free website on GitLab or GitHub, and results go to your own Google Sheet.
 You don't need to install anything, write code or run a server. Everything is done in the browser.
@@ -239,18 +239,18 @@ LICENSE, CITATION.cff                          the MIT licence, and how to cite 
 ## How to cite
 
 This tool is free to use. If you use it for a project, dissertation, paper or report, please cite it, for example in your method section
-("The listening test was run online using the Listening Test Template (Smith, 2026)").
+("The listening test was run online using ListenLab (Smith, 2026)").
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *Listening Test Template: Browser-based MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/listeningtests
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/listeningtests
 
 **BibTeX:**
 
 ```bibtex
-@software{smith2026listeningtest,
+@software{smith2026listenlab,
   author    = {Smith, Samuel},
-  title     = {Listening Test Template: Browser-based {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
+  title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
   version   = {1.0.0},
   publisher = {Department of Computer Science, Birmingham City University},

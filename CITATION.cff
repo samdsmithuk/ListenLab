@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software in your work, please cite it as below."
-title: "Listening Test Template: browser-based MUSHRA, A/B, ABX and AXB listening tests"
+title: "ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests"
 type: software
 authors:
   - family-names: Smith
