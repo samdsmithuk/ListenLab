@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software in your work, please cite it as below."
+title: "Listening Test Template: browser-based MUSHRA, A/B, ABX and AXB listening tests"
+type: software
+authors:
+  - family-names: Smith
+    given-names: Samuel
+    affiliation: Birmingham City University
+version: 1.0.0
+date-released: 2026-12-01
+license: MIT
+repository-code: "https://gitlab.com/SamDSmithUK/listeningtests"
+url: "https://samdsmithuk.gitlab.io/listeningtests/"
+abstract: >-
+  A free, ready-made online listening test that runs from a static website
+  (GitLab or GitHub Pages) and stores results in the researcher's own Google
+  Sheet. It supports MUSHRA (ITU-R BS.1534-3), A/B preference, ABX and AXB
+  tests, and includes a test builder and a results analysis page.
+keywords:
+  - listening test
+  - MUSHRA
+  - ABX
+  - AXB
+  - A/B test
+  - perceptual evaluation
+  - audio quality
+  - Web Audio API

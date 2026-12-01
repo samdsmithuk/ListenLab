@@ -50,6 +50,9 @@ ul.checks li span { flex: none; display: inline-grid; place-items: center; width
 ul.checks li.error span { background: #c2412d; } ul.checks li.warn span { background: #d08a12; } ul.checks li.info span { background: var(--accent); }
 pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; max-height: 420px; font-size: .8rem; }
 
+.cite-foot { max-width: 1080px; margin: 0 auto; padding: 8px 16px 40px; color: var(--muted); font-size: .82rem; border-top: 1px solid var(--line); }
+.cite-foot i { font-style: normal; color: var(--ink); }
+
 /* analysis */
 .plot { width: 100%; height: auto; display: block; }
 .plot text { fill: var(--ink); font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; }

@@ -3,6 +3,8 @@
 A ready-made online listening test for audio projects. It runs from your own free website on GitLab or GitHub, and results go to your own Google Sheet.
 You don't need to install anything, write code or run a server. Everything is done in the browser.
 
+Free to use under the [MIT licence](LICENSE). If you use it in your work, please [cite it](#how-to-cite).
+
 - **The test** (`index.html`): what participants see. It has an information and consent page, a short questionnaire, a volume setting page,
   an optional headphone check, then your listening parts and a thank-you page. Switching between versions is seamless and stays in sync,
   so participants always compare the same moment. Progress is saved as they go, so a closed tab can carry on where it left off.
@@ -228,9 +230,40 @@ analysis.html, analysis.js                     the analysis page
 apps-script/Code.gs                            paste into Google Apps Script (step 4)
 examples/example-results.csv                   made-up results for trying the analysis
 tools/                                         Python scripts that made the demo audio and example results (not needed)
+LICENSE, CITATION.cff                          the MIT licence, and how to cite this tool
 .gitlab-ci.yml                                 publishes the site with GitLab Pages (don't change; GitHub ignores it)
 .nojekyll                                      tells GitHub Pages to serve the files as they are (don't delete)
 ```
+
+## How to cite
+
+This tool is free to use. If you use it for a project, dissertation, paper or report, please cite it, for example in your method section
+("The listening test was run online using the Listening Test Template (Smith, 2026)").
+
+**APA (7th edition):**
+
+> Smith, S. (2026). *Listening Test Template: Browser-based MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Birmingham City University. https://gitlab.com/SamDSmithUK/listeningtests
+
+**BibTeX:**
+
+```bibtex
+@software{smith2026listeningtest,
+  author    = {Smith, Samuel},
+  title     = {Listening Test Template: Browser-based {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
+  year      = {2026},
+  version   = {1.0.0},
+  publisher = {Birmingham City University},
+  url       = {https://gitlab.com/SamDSmithUK/listeningtests}
+}
+```
+
+The same details are in [`CITATION.cff`](CITATION.cff), which reference managers can read. If you used a newer version, cite that version number.
+Please also cite the standards and methods you used, such as ITU-R BS.1534-3 for MUSHRA and Woods et al. (2017) for the headphone check (see below).
+
+## Licence
+
+MIT licence: you can use, copy, change and share this tool for free, including for commercial work, as long as you keep the copyright notice
+in [`LICENSE`](LICENSE) in any copy of the code. It comes with no warranty. © 2026 Dr Samuel Smith, Birmingham City University.
 
 ## References
 
