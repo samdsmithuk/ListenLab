@@ -131,17 +131,20 @@ Your work in the builder is saved in your browser, so you can come back to it la
 
 This is where your results will go. It takes about five minutes, once.
 
-1. Go to [sheets.google.com](https://sheets.google.com) and create a **blank spreadsheet**. Name it, e.g. "Listening test results".
-2. In the Sheet, click **Extensions → Apps Script**.
-3. Delete everything in the editor, and paste in the whole of [`apps-script/Code.gs`](apps-script/Code.gs) from this project. Click **Save** (the disk icon).
-4. Click **Deploy → New deployment**. Click the cog next to "Select type" and choose **Web app**. Set:
-   - **Execute as:** Me
-   - **Who has access:** **Anyone**
-5. Click **Deploy**, then **Authorise access** and choose your Google account. Google will warn that the app isn't verified, because you wrote it.
-   Click **Advanced → Go to … (unsafe)** → **Allow**. The script can only write to this one Sheet.
-6. Copy the **Web app URL**. It ends in `/exec`.
-7. In the Test builder, paste it into **5. Where the results go** and press **Test the connection**. You should see "Connected to your Sheet".
-   Then copy `config.json` into GitLab again (step 3.6).
+1. **Make a Sheet:** go to [sheets.google.com](https://sheets.google.com) and click **Blank spreadsheet**. Name it, e.g. "Listening test results".
+2. **Open the script editor:** in the Sheet, click **Extensions → Apps Script**.
+3. **Name the script:** click **Untitled project** (top left), type `ListenLab results`, and click **Rename**.
+4. **Paste the script:** delete everything in the editor, paste in the whole of [`apps-script/Code.gs`](apps-script/Code.gs) from this project,
+   and click **Save** (the disk icon).
+5. **Deploy it:** click **Deploy → New deployment**. Click the cog next to **Select type** and choose **Web app**. Set **Execute as** to **Me**
+   and **Who has access** to **Anyone**, then click **Deploy**.
+6. **Give permission:** click **Authorise access** and choose your Google account.
+   - Google then says **"Google hasn't verified this app"**. This is normal for a script you added yourself: the developer it names is you.
+   - Click **Advanced**, then **Go to ListenLab results (unsafe)**, then **Allow**.
+   - The script can only see and edit this one Sheet.
+7. **Copy the address:** copy the **Web app URL**. It ends in `/exec`.
+8. **Connect it:** in the Test builder, paste it into **5. Where the results go** and press **Test the connection**. You should see
+   "Connected to your Sheet". Then copy `config.json` into GitLab again (step 3.6).
 
 **Optional, but a good idea:** lock the Sheet to your test. Near the top of the script, change `var TEST_ID = '';` to your Test ID from
 step 2 of the builder, e.g. `var TEST_ID = 'my-listening-test';`, then deploy a new version (see the notes below). The Sheet then rejects

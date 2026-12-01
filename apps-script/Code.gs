@@ -1,4 +1,7 @@
 /**
+ * @OnlyCurrentDoc
+ * (This line limits the script to the Sheet it is attached to: it can't see any of your other files.)
+ *
  * Listening test results → Google Sheet.
  *
  * Paste this into Extensions → Apps Script of a new Google Sheet, then
