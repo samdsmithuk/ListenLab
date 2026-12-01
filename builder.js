@@ -65,19 +65,27 @@
   function setP(o, p, v) { const ks = p.split('.'), last = ks.pop(); const t = ks.reduce((a, k) => a[k], o); t[last] = v; }
 
   /* ================================================================== GitLab links */
+  // Work out the project page from the site address, on GitLab Pages or GitHub Pages
   const GL = (() => {
-    const h = location.hostname;
-    if (!h.endsWith('.gitlab.io')) return null;
-    const user = h.replace(/\.gitlab\.io$/, ''), proj = location.pathname.split('/').filter(Boolean)[0];
-    if (!proj) return null;
-    const base = `https://gitlab.com/${user}/${proj}`;
-    return { base, audio: `${base}/-/tree/main/audio`, config: `${base}/-/edit/main/config.json`, guide: `${base}#readme` };
+    const h = location.hostname, m = h.match(/^([^.]+)\.(gitlab|github)\.io$/);
+    const proj = location.pathname.split('/').filter(Boolean)[0];
+    if (!m || !proj || /\.html$/.test(proj)) return null;
+    const [, user, host] = m;
+    if (host === 'gitlab') {
+      const base = `https://gitlab.com/${user}/${proj}`;
+      return { base, guide: `${base}#readme`, audio: `${base}/-/tree/main/audio`, config: `${base}/-/edit/main/config.json`,
+        audioLabel: 'open the audio folder', audioHow: 'then <b>+</b> &rarr; <b>Upload file</b>', configHow: 'click <b>Edit</b>, select everything, paste, and click <b>Commit changes</b>' };
+    }
+    const base = `https://github.com/${user}/${proj}`;
+    return { base, guide: `${base}#readme`, audio: `${base}/upload/main/audio`, config: `${base}/edit/main/config.json`,
+      audioLabel: 'open the upload page', audioHow: 'drag your files in, then click <b>Commit changes</b>', configHow: 'select everything, paste, and click <b>Commit changes</b>' };
   })();
   if (GL) {
     $('#guide-link').href = GL.guide;
     $('#sheet-guide').href = `${GL.base}#step-4-connect-a-google-sheet`;
-    $('#gl-audio').innerHTML = `(<a href="${GL.audio}" target="_blank" rel="noopener">open the audio folder</a>, then <b>+</b> &rarr; <b>Upload file</b>)`;
-    $('#gl-config').innerHTML = `(<a href="${GL.config}" target="_blank" rel="noopener">open config.json for editing</a>)`;
+    $('#gl-audio').innerHTML = `(<a href="${GL.audio}" target="_blank" rel="noopener">${GL.audioLabel}</a>, ${GL.audioHow})`;
+    $('#gl-config').innerHTML = `(<a href="${GL.config}" target="_blank" rel="noopener">open config.json for editing</a> and ${GL.configHow})`;
+    $('#publish-steps li:nth-child(2)').innerHTML = `Open <code>config.json</code> in your project ${$('#gl-config').outerHTML}.`;
   } else {
     $('#guide-link').href = 'README.md'; $('#sheet-guide').href = 'README.md';
   }

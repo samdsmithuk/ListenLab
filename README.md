@@ -1,6 +1,6 @@
 # Listening test template: MUSHRA, A/B, ABX and AXB
 
-A ready-made online listening test for audio projects. It runs from your own free GitLab site, and results go to your own Google Sheet.
+A ready-made online listening test for audio projects. It runs from your own free website on GitLab or GitHub, and results go to your own Google Sheet.
 You don't need to install anything, write code or run a server. Everything is done in the browser.
 
 - **The test** (`index.html`): what participants see. It has an information and consent page, a short questionnaire, a volume setting page,
@@ -24,7 +24,7 @@ Supported test types:
 
 ## Read this first: public audio and ethics
 
-> **Everything in your GitLab project is public, including your audio files.** Anyone with the link can download them.
+> **Everything in your GitLab or GitHub project is public, including your audio files.** Anyone with the link can download them.
 > Only use audio you have the right to share: your own recordings, synthesised sounds, or material with a licence that allows it
 > (for example Creative Commons, and check its terms). **Do not use full commercial tracks.** Short excerpts of commercial music may still
 > need permission, so ask your supervisor if you're unsure.
@@ -38,6 +38,8 @@ Supported test types:
 
 ## Step 1: Make your own copy
 
+These steps use **GitLab**. If you'd rather use **GitHub**, follow [Using GitHub instead](#using-github-instead) for this step, then carry on from step 2.
+
 1. Sign in to [gitlab.com](https://gitlab.com) (a free account is fine).
 2. Open this project and click **Fork** (top right). Choose your username as the namespace, leave the visibility as **Public**, and click **Fork project**.
    You can give it a better name, e.g. `codec-listening-test`. The name becomes part of your test's web address.
@@ -49,6 +51,29 @@ Supported test types:
 6. Open that address. You should see the demo test. Add `builder.html` to the end of the address for the Test builder.
 
 Every time you commit a change, the site rebuilds itself within a minute or two.
+
+### Using GitHub instead
+
+You can run the test from GitHub rather than GitLab. Everything else (the builder, the Google Sheet, the analysis) works the same way.
+
+1. Sign in to [github.com](https://github.com) (a free account is fine).
+2. Click **+** (top right) → **Import repository**. For the URL of the old repository, paste `https://gitlab.com/SamDSmithUK/listeningtests.git`.
+   Choose a name, e.g. `codec-listening-test`, set it to **Public**, and click **Begin import**. It takes a minute or two.
+3. In your new repository, go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**,
+   choose **main** and **/ (root)**, and click **Save**.
+4. After a minute or two, reload the page. Your site's address appears at the top: **`https://<your-username>.github.io/<repository-name>/`**.
+   Open it to see the demo test, and add `builder.html` to the end for the Test builder.
+
+The rest of this guide describes the GitLab screens. On GitHub, use these instead:
+
+| On GitLab | On GitHub |
+|---|---|
+| Open the `audio` folder → **+** → **Upload file** | Open the `audio` folder → **Add file** → **Upload files**, then **Commit changes**. Each file must be under 25 MB in the browser |
+| Open `config.json` → **Edit** → **Edit single file** → **Commit changes** | Open `config.json` → the pencil icon (**Edit this file**) → paste → **Commit changes** |
+| **Build → Pipelines** | The **Actions** tab (the site rebuilds automatically after each commit) |
+| `https://<username>.gitlab.io/<project>/` | `https://<username>.github.io/<repository>/` |
+
+GitHub can't pull template updates into an imported copy. To get a newer version of the template later, import it again.
 
 ## Step 2: Upload your audio
 
@@ -184,7 +209,7 @@ groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
 
 | Problem | What to do |
 |---|---|
-| The site shows a 404 page | Check the pipeline passed (**Build → Pipelines**), and that Pages is set to **Everyone** (step 1.3). |
+| The site shows a 404 page | GitLab: check the pipeline passed (**Build → Pipelines**), and that Pages is set to **Everyone** (step 1.3). GitHub: check **Settings → Pages** is set to deploy from `main`, and wait a few minutes after the first commit. |
 | The site asks people to sign in to GitLab | **Settings → General → Visibility → Pages: Everyone**. |
 | "This test isn't set up correctly" | `config.json` has a mistake. Make it again in the builder and paste the whole thing in. |
 | "The audio could not be loaded … 404" | The file isn't in `audio/`, or the name doesn't match exactly (it's case-sensitive). |
@@ -203,7 +228,8 @@ analysis.html, analysis.js                     the analysis page
 apps-script/Code.gs                            paste into Google Apps Script (step 4)
 examples/example-results.csv                   made-up results for trying the analysis
 tools/                                         Python scripts that made the demo audio and example results (not needed)
-.gitlab-ci.yml                                 publishes the site with GitLab Pages (don't change)
+.gitlab-ci.yml                                 publishes the site with GitLab Pages (don't change; GitHub ignores it)
+.nojekyll                                      tells GitHub Pages to serve the files as they are (don't delete)
 ```
 
 ## References
