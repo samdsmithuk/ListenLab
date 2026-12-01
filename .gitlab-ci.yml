@@ -1,5 +1,19 @@
-# GitLab Pages: publishes the whole project as a website on every commit to the default branch.
-# You don't need to change this file.
+# Runs on every commit. You don't need to change this file.
+#   check: the automated checks (statistics, code, config.json and audio files, Google Sheet script).
+#          If one fails the pipeline shows an orange warning, but your site is still published.
+#          Open the "check" job to see what failed, or open tests/index.html on your site.
+#   pages: publishes the whole project as your website.
+stages:
+  - test
+  - deploy
+
+check:
+  stage: test
+  image: node:20-alpine
+  script:
+    - node tests/run.js
+  allow_failure: true
+
 pages:
   stage: deploy
   image: alpine:latest

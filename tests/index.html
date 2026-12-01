@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ListenLab checks</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../builder.css">
+</head>
+<body>
+<header class="topbar"><div class="brand">ListenLab &middot; Checks</div>
+  <nav class="links small"><a href="../">The test</a><a href="../builder.html">Test builder</a><a href="../analysis.html">Analysis</a></nav></header>
+<main class="wide">
+  <h1>Checks</h1>
+  <p class="lead">These checks run on GitLab every time the project changes. This page runs the same checks on this website:
+    the statistics, the code, your <code>config.json</code> and audio files, and the Google Sheet script.</p>
+  <p id="summary" class="small">Running&hellip;</p>
+  <div id="out"></div>
+</main>
+<script src="../stats.js"></script>
+<script src="tests.js"></script>
+<script>
+(async () => {
+  const get = async (f) => { const r = await fetch('../' + f, { cache: 'no-store' }); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.text(); };
+  const js = {};
+  for (const f of ['test.js', 'builder.js', 'analysis.js', 'stats.js', 'ios-audio.js', 'apps-script/Code.gs', 'tests/tests.js']) js[f] = await get(f);
+  const exists = async (p) => { try { return (await fetch('../' + p, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) { return false; } };
+  const res = await ListenLabTests.runAll({ S: window.ListenLabStats, gs: await get('apps-script/Code.gs'), config: await get('config.json'), js, exists });
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const groups = [...new Set(res.map((r) => r.group))], failed = res.filter((r) => !r.ok).length;
+  document.getElementById('summary').innerHTML = failed ? `<b class="bad">${failed} of ${res.length} checks failed.</b>` : `<b class="ok-txt">&#10003; All ${res.length} checks passed.</b>`;
+  document.getElementById('out').innerHTML = groups.map((g) => `<div class="card"><h2>${esc(g)}</h2><ul class="checks">${res.filter((r) => r.group === g).map((r) =>
+    `<li class="${r.ok ? 'ok' : 'error'}"><span>${r.ok ? '&#10003;' : '&#10007;'}</span>${esc(r.name)}${r.ok ? '' : `<br><span class="small muted">${esc(r.detail)}</span>`}</li>`).join('')}</ul></div>`).join('');
+  window.__testResults = res;
+})().catch((e) => { document.getElementById('summary').innerHTML = `<b class="bad">The checks could not run: ${e.message}</b>`; });
+</script>
+</body>
+</html>
