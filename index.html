@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listening test</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand" id="brand">Listening test</div>
+  <div class="top-right">
+    <span class="save-state" id="save-state" hidden></span>
+    <div class="progress" id="progress" hidden><div></div></div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LOADING THE CONFIG ============ -->
+  <section id="boot" class="screen">
+    <p class="muted">Loading the test&hellip;</p>
+  </section>
+
+  <!-- ============ CONFIG ERROR ============ -->
+  <section id="config-error" class="screen" hidden>
+    <h1>This test isn't set up correctly</h1>
+    <div class="card warn"><div id="config-error-msg"></div></div>
+    <p class="muted small">If you are taking part in this test, please let the researcher know.
+      If you are the researcher, open <a href="builder.html">the Test builder</a> to check your settings.</p>
+  </section>
+
+  <!-- ============ WELCOME ============ -->
+  <section id="welcome" class="screen" hidden>
+    <div id="preview-banner" class="card info" hidden>
+      <b>Preview mode.</b> This is a preview from the Test builder, using the audio files on your computer.
+      Nothing is saved or sent. Close this tab to go back to the builder.
+    </div>
+    <h1 id="w-title"></h1>
+    <div id="w-intro" class="prose lead"></div>
+    <div class="card">
+      <h2>Before you start</h2>
+      <ul class="how">
+        <li id="w-duration"></li>
+        <li><b>Use headphones</b>, in a quiet room, on a laptop or desktop computer if you can.</li>
+        <li>Your progress is saved as you go. If you close the page by mistake, open the same link again to carry on.</li>
+      </ul>
+      <p class="note" id="w-contact"></p>
+    </div>
+    <div id="device-warning" class="card warn" hidden>
+      This test works best on a laptop or desktop computer with headphones. You can carry on with this device,
+      but the buttons may be small.
+    </div>
+    <div id="resume-card" class="card info" hidden>
+      <b>Welcome back.</b> You started this test earlier. <span id="resume-detail"></span>
+      <div class="actions"><button id="resume" class="primary">Carry on where I left off</button>
+        <button id="restart">Start again from the beginning</button></div>
+    </div>
+    <label class="field" id="pid-field" hidden>Participant ID <span class="muted">(the researcher will have given you this)</span>
+      <input id="pid" maxlength="60" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="actions"><button id="start" class="primary big">Start</button></div>
+  </section>
+
+  <!-- ============ CONSENT ============ -->
+  <section id="consent" class="screen" hidden>
+    <h1>Information and consent</h1>
+    <div class="card"><div id="c-text" class="prose"></div><p class="note" id="c-contact"></p></div>
+    <div class="card" id="c-statements"></div>
+    <div class="actions spread">
+      <span class="todo" id="c-todo"></span>
+      <button id="c-next" class="primary big" disabled>I agree, continue</button>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONNAIRE ============ -->
+  <section id="questions" class="screen" hidden>
+    <h1>About you</h1>
+    <p class="lead">A few short questions before the listening starts.</p>
+    <form class="card" id="q-form" novalidate></form>
+    <div class="actions spread">
+      <span class="todo" id="q-todo"></span>
+      <button id="q-next" class="primary big">Continue</button>
+    </div>
+  </section>
+
+  <!-- ============ VOLUME ============ -->
+  <section id="volume" class="screen" hidden>
+    <h1>Set your volume</h1>
+    <p class="lead">Put your headphones on and press Play. Adjust your computer's volume until the sound is
+      comfortable: clearly audible, but not loud. <b>Then leave the volume alone</b> for the rest of the test.</p>
+    <div class="card">
+      <div class="actions">
+        <button id="v-play" class="primary play"><span class="lbl">Play</span></button>
+        <span class="muted small" id="v-note"></span>
+      </div>
+      <label class="check"><input type="checkbox" id="v-ok"> I have set a comfortable volume and will not change it</label>
+    </div>
+    <div class="actions"><button id="v-next" class="primary big" disabled>Continue</button></div>
+  </section>
+
+  <!-- ============ HEADPHONE CHECK ============ -->
+  <section id="hpcheck" class="screen" hidden>
+    <h1>Headphone check</h1>
+    <p class="lead">You will hear three tones. <b>Which tone is the quietest?</b> Each set plays once, so listen carefully.
+      There are <span id="hp-n"></span> sets.</p>
+    <div class="card">
+      <div class="eyebrow" id="hp-count"></div>
+      <div class="actions">
+        <button id="hp-play" class="primary big">Play the three tones</button>
+      </div>
+      <div class="hp-choices" id="hp-choices">
+        <button data-i="0" disabled>1</button><button data-i="1" disabled>2</button><button data-i="2" disabled>3</button>
+      </div>
+      <p class="muted small">The quietest tone is the one that sounds softest. Pick 1, 2 or 3.</p>
+    </div>
+    <div id="hp-fail" class="card warn" hidden>
+      <p id="hp-fail-msg"></p>
+      <div class="actions"><button id="hp-retry" class="primary">Try again</button><button id="hp-skip" hidden>Carry on anyway</button></div>
+    </div>
+  </section>
+
+  <!-- ============ BLOCK INTRO ============ -->
+  <section id="block-intro" class="screen" hidden>
+    <div class="eyebrow" id="bi-eyebrow"></div>
+    <h1 id="bi-title"></h1>
+    <div class="card"><div id="bi-text" class="prose"></div><div id="bi-how" class="prose small muted"></div></div>
+    <div class="actions"><button id="bi-start" class="primary big">Start</button></div>
+  </section>
+
+  <!-- ============ LOADING ============ -->
+  <section id="loading" class="screen" hidden>
+    <h2 id="loading-msg">Loading audio&hellip;</h2>
+    <div class="meter"><div id="loading-bar"></div></div>
+  </section>
+
+  <!-- ============ AUDIO ERROR ============ -->
+  <section id="audio-error" class="screen" hidden>
+    <h1>The audio could not be loaded</h1>
+    <div class="card warn"><div id="audio-error-msg"></div></div>
+    <div class="actions"><button id="audio-retry" class="primary">Try again</button></div>
+  </section>
+
+  <!-- ============ SHARED TRANSPORT (moved into whichever trial screen is showing) ============ -->
+  <template id="transport-tpl">
+    <div class="card transport">
+      <div class="transport-row">
+        <button class="primary play t-play" aria-label="Play">
+          <svg viewBox="0 0 24 24" class="i-play"><path d="M7 4.5v15l12-7.5z"/></svg>
+          <svg viewBox="0 0 24 24" class="i-pause"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
+          <span class="lbl">Play</span>
+        </button>
+        <button class="t-rewind" title="Back to the start (or the start of the loop)" aria-label="Back to the start">
+          <svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
+        </button>
+        <span class="time t-time">0:00.0</span>
+        <span class="loop-info t-loop-info">Drag across the waveform to loop a section</span>
+        <button class="small-btn t-clear-loop" hidden>Clear loop</button>
+      </div>
+      <canvas class="wave" aria-label="Waveform: click to move the playhead, drag to loop a section"></canvas>
+    </div>
+  </template>
+
+  <!-- ============ MUSHRA TRIAL ============ -->
+  <section id="mushra" class="screen" hidden>
+    <div class="trial-head">
+      <div><div class="eyebrow" id="m-eyebrow"></div><h1 id="m-title"></h1></div>
+    </div>
+    <p id="m-help" class="help"></p>
+    <div class="transport-slot"></div>
+    <div class="card board-wrap">
+      <div class="board" id="m-board">
+        <div class="scale">
+          <div class="scale-head"></div>
+          <div class="bands"><span>Excellent</span><span>Good</span><span>Fair</span><span>Poor</span><span>Bad</span></div>
+          <div class="scale-foot"></div>
+        </div>
+        <div class="col ref-col">
+          <button class="sample ref" data-pos="0"><span class="sname"><span class="long">Reference</span><span class="short">Ref</span></span><span class="dot"></span></button>
+          <div class="rate-area ref-area"><div class="ref-note">The original.<br>Compare every version with this.</div></div>
+          <div class="val">&nbsp;</div>
+        </div>
+        <div class="cols" id="m-cols"></div>
+      </div>
+    </div>
+    <label class="field comment" id="m-comment-wrap">Comments <span class="muted">(optional: what did you hear?)</span>
+      <textarea id="m-comment" rows="2"></textarea>
+    </label>
+    <div class="actions spread">
+      <span id="m-todo" class="todo"></span>
+      <button id="m-next" class="primary big" disabled>Next</button>
+    </div>
+    <p class="keys">Keys: <kbd>Space</kbd> play/pause &middot; <kbd>R</kbd> reference &middot; <kbd>1</kbd>&ndash;<kbd>9</kbd> versions
+      &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> previous/next &middot; <kbd>&uarr;</kbd><kbd>&darr;</kbd> nudge the score (hold Shift for 10)</p>
+  </section>
+
+  <!-- ============ PAIR TRIAL (A/B, ABX, AXB) ============ -->
+  <section id="pair" class="screen" hidden>
+    <div class="trial-head">
+      <div><div class="eyebrow" id="p-eyebrow"></div><h1 id="p-title"></h1></div>
+    </div>
+    <p id="p-help" class="help"></p>
+    <div class="transport-slot"></div>
+    <div class="card seq-card" id="p-seq" hidden>
+      <button id="p-seq-play" class="primary big">&#9654; Play A, X, B</button>
+      <span class="muted small" id="p-seq-note"></span>
+    </div>
+    <div class="card">
+      <div class="pair-buttons" id="p-buttons"></div>
+    </div>
+    <div class="card answer">
+      <h2 id="p-question"></h2>
+      <div class="answer-buttons" id="p-answers"></div>
+    </div>
+    <label class="field comment">Comments <span class="muted">(optional)</span>
+      <textarea id="p-comment" rows="2"></textarea>
+    </label>
+    <div class="actions spread">
+      <span id="p-todo" class="todo"></span>
+      <button id="p-next" class="primary big" disabled>Next</button>
+    </div>
+    <p class="keys" id="p-keys"></p>
+  </section>
+
+  <!-- ============ FINISH ============ -->
+  <section id="finish" class="screen" hidden>
+    <h1 id="f-title">Thank you!</h1>
+    <div id="f-text" class="prose lead"></div>
+    <div class="card" id="f-save"><p id="f-save-msg"></p></div>
+    <div class="actions" id="f-actions">
+      <button id="f-retry" class="primary" hidden>Try saving again</button>
+      <button id="f-download" hidden>Download my answers (CSV)</button>
+    </div>
+    <p class="note" id="f-contact"></p>
+  </section>
+</main>
+
+<script src="ios-audio.js"></script>
+<script src="test.js"></script>
+</body>
+</html>

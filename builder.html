@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test builder</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="builder.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Listening test &middot; Test builder</div>
+  <nav class="links small"><a href="./">The test</a><a href="analysis.html">Analysis</a><a id="guide-link" href="https://gitlab.com/" target="_blank" rel="noopener">Guide</a></nav>
+</header>
+
+<main class="wide">
+  <h1>Test builder</h1>
+  <p class="lead">Set up your listening test here, then copy the result into <code>config.json</code> in your GitLab project.
+    Your work is saved in this browser as you go.</p>
+
+  <div class="card warn">
+    <h2>Before you start: public audio and ethics</h2>
+    <ul class="how">
+      <li><b>Everything in your GitLab project is public</b>, including the audio files. Anyone with the link can download them.
+        Only use audio you have the right to share: your own recordings, synthesised sounds, or material with a licence that allows it
+        (e.g. Creative Commons). <b>Do not use full commercial tracks.</b> Short excerpts may still need permission, so check with your supervisor.</li>
+      <li><b>Ethics:</b> get your project's ethical approval <i>before</i> you send the test to anyone. Make sure your consent page and
+        information text match what your ethics form says: who you are, what participants do, what data you keep, where it is stored,
+        and that they can stop at any time.</li>
+      <li>Don't collect anything that identifies people (names, email addresses) unless your ethics approval covers it.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="start-card">
+    <h2>Start</h2>
+    <div class="actions">
+      <button id="load-project">Load this project's config.json</button>
+      <label class="button-like">Open a config.json file<input type="file" id="open-config" accept=".json,application/json" hidden></label>
+      <button id="new-test">Start a new, empty test</button>
+      <span class="muted small" id="draft-state"></span>
+    </div>
+  </div>
+
+  <!-- ============ 1. FILES ============ -->
+  <section class="card" id="files-card">
+    <h2><span class="step">1</span> Audio files</h2>
+    <p>Add the audio files for your test: the same files you upload to the <code>audio</code> folder of your project.
+      The builder checks them (length, sample rate, level) and uses them for the preview. They are not uploaded anywhere.</p>
+    <div class="drop" id="drop">Drop audio files here, or <label class="link-like">choose files<input type="file" id="add-files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,.opus,.m4a" hidden></label>
+      <div class="muted small">WAV (16 or 24-bit) works in every browser. Use the same sample rate for every file (48 kHz is a good choice).</div></div>
+    <div id="lib"></div>
+    <div class="actions" id="gen-actions" hidden>
+      <button id="download-generated" class="primary">Download the generated files (.zip)</button>
+      <span class="muted small">The builder made these files (e.g. anchors). Upload them to your <code>audio</code> folder too.</span>
+    </div>
+  </section>
+
+  <!-- ============ 2. DETAILS ============ -->
+  <section class="card">
+    <h2><span class="step">2</span> About the test</h2>
+    <div class="grid2">
+      <label class="field">Test title<input data-path="title"></label>
+      <label class="field">How long it takes <span class="muted">(e.g. "about 15 minutes")</span><input data-path="duration"></label>
+      <label class="field">Your name<input data-path="researcher.name"></label>
+      <label class="field">Your university email<input data-path="researcher.email" type="email"></label>
+      <label class="field">University / department <span class="muted">(optional)</span><input data-path="researcher.institution"></label>
+      <label class="field">Test ID <span class="muted">(short, no spaces: used in results files)</span><input data-path="id" data-kind="slug"></label>
+    </div>
+    <label class="field">Welcome text <span class="muted">(what participants read first; leave a blank line between paragraphs)</span>
+      <textarea data-path="intro" rows="4"></textarea></label>
+    <label class="field">Thank-you message <span class="muted">(shown at the end)</span><textarea data-path="finish" rows="2"></textarea></label>
+    <label class="check"><input type="checkbox" data-path="askParticipantId" data-kind="bool"> Ask for a participant ID
+      <span class="muted">(only if you give people codes. A link ending <code>?pid=ABC</code> fills it in automatically)</span></label>
+  </section>
+
+  <!-- ============ 3. PARTICIPANT PAGES ============ -->
+  <section class="card">
+    <h2><span class="step">3</span> Before the listening</h2>
+    <h3>Information and consent</h3>
+    <label class="check"><input type="checkbox" data-path="consent.enabled" data-kind="bool"> Show an information and consent page</label>
+    <div class="indent">
+      <label class="field">Information text <span class="muted">(match your ethics form)</span><textarea data-path="consent.text" rows="6"></textarea></label>
+      <label class="field">Statements participants must tick <span class="muted">(one per line)</span><textarea data-path="consent.statements" data-kind="lines" rows="3"></textarea></label>
+    </div>
+    <h3>Questionnaire</h3>
+    <p class="muted small">Keep it short, and only ask what you will use in your analysis.</p>
+    <div id="questions"></div>
+    <div class="actions"><button data-act="addQuestion">+ Add a question</button><button data-act="addSuggested">+ Add the suggested questions</button></div>
+    <h3>Checks</h3>
+    <label class="check"><input type="checkbox" data-path="volumeCheck.enabled" data-kind="bool"> Volume setting page
+      <span class="muted">(participants set a comfortable level before the test starts)</span></label>
+    <div class="indent"><label class="field">Sound for setting the volume<select data-path="volumeCheck.file" data-kind="file" id="vol-file"></select></label></div>
+    <label class="check"><input type="checkbox" data-path="headphoneCheck.enabled" data-kind="bool"> Headphone check
+      <span class="muted">(Woods et al., 2017: six quick trials that people using loudspeakers tend to fail)</span></label>
+    <div class="indent"><label class="check"><input type="checkbox" data-path="headphoneCheck.required" data-kind="bool"> Stop the test for people who fail it twice
+      <span class="muted">(otherwise they carry on and the result is recorded, so you can exclude them later)</span></label></div>
+  </section>
+
+  <!-- ============ 4. BLOCKS ============ -->
+  <section class="card">
+    <h2><span class="step">4</span> The listening parts</h2>
+    <p>Add one or more parts. Each part is one kind of test.</p>
+    <dl class="types">
+      <dt>MUSHRA</dt><dd>Rate several versions against a reference, 0&ndash;100 (ITU-R BS.1534). Good for comparing quality, e.g. codecs or processing.</dd>
+      <dt>A/B</dt><dd>Which of two versions do you prefer? (Preference test.)</dd>
+      <dt>ABX</dt><dd>A and B are different; is X the same as A or B? Tests whether people can hear a difference at all.</dd>
+      <dt>AXB</dt><dd>Hear A, X, B in turn; does X match A or B? Like ABX, with a fixed listening order.</dd>
+    </dl>
+    <div id="blocks"></div>
+    <div class="actions">
+      <button data-act="addBlock" data-type="mushra">+ MUSHRA part</button>
+      <button data-act="addBlock" data-type="ab">+ A/B part</button>
+      <button data-act="addBlock" data-type="abx">+ ABX part</button>
+      <button data-act="addBlock" data-type="axb">+ AXB part</button>
+    </div>
+    <label class="check"><input type="checkbox" data-path="randomiseBlocks" data-kind="bool"> Present the parts in a random order
+      <span class="muted">(practice parts always come first)</span></label>
+  </section>
+
+  <!-- ============ 5. RESULTS ============ -->
+  <section class="card">
+    <h2><span class="step">5</span> Where the results go</h2>
+    <p>Results are sent to <b>your own Google Sheet</b> as participants go. Setting it up takes about five minutes:
+      follow <a id="sheet-guide" href="#" target="_blank" rel="noopener">the steps in the guide</a>, then paste your web-app URL here.</p>
+    <label class="field">Google Apps Script web-app URL <span class="muted">(ends in <code>/exec</code>)</span>
+      <input data-path="results.endpoint" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
+    <div class="actions"><button id="test-endpoint">Test the connection</button><span id="endpoint-state" class="small"></span></div>
+    <label class="check"><input type="checkbox" data-path="results.allowDownload" data-kind="bool"> Let participants download their answers at the end
+      <span class="muted">(a back-up in case saving fails. Without a Sheet, this is the only way you get results)</span></label>
+  </section>
+
+  <!-- ============ 6. FINISH ============ -->
+  <section class="card" id="finish-card">
+    <h2><span class="step">6</span> Check, preview and publish</h2>
+    <div id="checks"></div>
+    <div class="actions">
+      <button id="preview" class="primary big">Preview the test</button>
+      <button id="copy-config" class="big">Copy config.json</button>
+      <button id="download-config">Download config.json</button>
+      <span id="copy-state" class="small"></span>
+    </div>
+    <ol class="how" id="publish-steps">
+      <li>Upload your audio files to the <code>audio</code> folder of your project <span id="gl-audio"></span>.</li>
+      <li>Open <code>config.json</code> in your project <span id="gl-config"></span>, click <b>Edit</b>, select everything, paste, and click <b>Commit changes</b>.</li>
+      <li>Wait about a minute for the site to rebuild, then open your test's link and take it yourself from start to finish. Check a row arrives in your Sheet.</li>
+    </ol>
+    <details><summary>Show config.json</summary><pre class="code" id="json-out"></pre></details>
+  </section>
+</main>
+
+<script src="builder.js"></script>
+</body>
+</html>

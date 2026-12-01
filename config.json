@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "id": "demo-test",
+  "title": "Demo listening test",
+  "intro": "Thank you for taking part. You will compare short audio clips and tell us what you hear. There are no right or wrong answers for the ratings: we are interested in your opinion.\n\nThis is the demo test that comes with the template. Replace it with your own using the Test builder.",
+  "researcher": { "name": "Your name", "email": "you@example.ac.uk", "institution": "" },
+  "duration": "about 10 minutes",
+  "askParticipantId": false,
+  "consent": {
+    "enabled": true,
+    "text": "This listening test is part of an undergraduate research project. Taking part is voluntary and you can stop at any time by closing this page. Your answers are anonymous: we do not record your name or IP address. The results will be stored securely and used only for this project.\n\nPlease keep the volume at a comfortable level. If you have any questions, contact the researcher using the details below.",
+    "statements": [
+      "I have read the information above and agree to take part.",
+      "I am 18 or over."
+    ]
+  },
+  "questionnaire": [
+    { "id": "age", "label": "Age range", "type": "select", "options": ["18-24", "25-34", "35-44", "45-54", "55-64", "65+", "Prefer not to say"], "required": true },
+    { "id": "experience", "label": "How would you describe your listening experience?", "type": "radio", "options": ["No particular experience", "I play an instrument or produce music", "I work or study in audio"], "required": true },
+    { "id": "hearing", "label": "Do you have any known hearing problems?", "type": "radio", "options": ["No", "Yes", "Prefer not to say"], "required": true },
+    { "id": "headphones", "label": "Which headphones are you using? (make and model, if you know)", "type": "text", "required": false }
+  ],
+  "headphoneCheck": { "enabled": true, "required": false },
+  "volumeCheck": { "enabled": true, "file": "audio/demo_reference.wav" },
+  "randomiseBlocks": false,
+  "results": {
+    "endpoint": "",
+    "allowDownload": true
+  },
+  "finish": "That's everything. Thank you very much for your time!",
+  "blocks": [
+    {
+      "type": "mushra",
+      "id": "codec",
+      "title": "Part 1: Audio quality (MUSHRA)",
+      "instructions": "For each clip you will hear a Reference and several versions of it. Rate how close each version sounds to the Reference, from 0 (bad) to 100 (excellent: you cannot hear a difference). One of the versions is the Reference itself, hidden, so give at least one version 100.",
+      "hiddenReference": true,
+      "requireOne100": true,
+      "listenFirst": true,
+      "randomiseTrials": true,
+      "trials": [
+        {
+          "id": "demo",
+          "title": "Clip 1",
+          "reference": "audio/demo_reference.wav",
+          "conditions": [
+            { "id": "mp3_128", "file": "audio/demo_mp3_128k.wav", "label": "MP3 128 kbit/s" },
+            { "id": "mp3_64", "file": "audio/demo_mp3_64k.wav", "label": "MP3 64 kbit/s" },
+            { "id": "mp3_32", "file": "audio/demo_mp3_32k.wav", "label": "MP3 32 kbit/s" },
+            { "id": "anchor_lp7k", "file": "audio/demo_anchor_lp7k.wav", "label": "Mid anchor (7 kHz low-pass)", "role": "anchor_mid" },
+            { "id": "anchor_lp3k5", "file": "audio/demo_anchor_lp3k5.wav", "label": "Low anchor (3.5 kHz low-pass)", "role": "anchor_low" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ab",
+      "id": "preference",
+      "title": "Part 2: Which do you prefer? (A/B)",
+      "instructions": "You will hear two versions, A and B. Switch between them as often as you like, then choose the one you prefer.",
+      "question": "Which version do you prefer?",
+      "allowNoPreference": true,
+      "repeats": 2,
+      "trials": [
+        { "id": "128_vs_64", "a": { "id": "mp3_128", "file": "audio/demo_mp3_128k.wav", "label": "MP3 128 kbit/s" }, "b": { "id": "mp3_64", "file": "audio/demo_mp3_64k.wav", "label": "MP3 64 kbit/s" } }
+      ]
+    },
+    {
+      "type": "abx",
+      "id": "discrimination",
+      "title": "Part 3: Can you hear a difference? (ABX)",
+      "instructions": "A and B are two different versions. X is the same as one of them. Listen to all three, then say whether X is A or B. If you can't tell, make your best guess.",
+      "question": "Is X the same as A or B?",
+      "repeats": 6,
+      "trials": [
+        { "id": "ref_vs_128", "a": { "id": "reference", "file": "audio/demo_reference.wav", "label": "Reference" }, "b": { "id": "mp3_128", "file": "audio/demo_mp3_128k.wav", "label": "MP3 128 kbit/s" } }
+      ]
+    },
+    {
+      "type": "axb",
+      "id": "axb",
+      "title": "Part 4: Which one matches? (AXB)",
+      "instructions": "You will hear three clips in a row: A, then X, then B. Decide whether X sounds the same as A or the same as B. You can replay the sequence or click each clip to hear it again.",
+      "question": "Is X the same as A or B?",
+      "repeats": 4,
+      "gap": 0.5,
+      "maxDuration": 3,
+      "trials": [
+        { "id": "ref_vs_64", "a": { "id": "reference", "file": "audio/demo_reference.wav", "label": "Reference" }, "b": { "id": "mp3_64", "file": "audio/demo_mp3_64k.wav", "label": "MP3 64 kbit/s" } }
+      ]
+    }
+  ]
+}

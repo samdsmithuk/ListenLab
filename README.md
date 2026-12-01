@@ -1,0 +1,221 @@
+# Listening test template: MUSHRA, A/B, ABX and AXB
+
+A ready-made online listening test for audio projects. It runs from your own free GitLab site, and results go to your own Google Sheet.
+You don't need to install anything, write code or run a server. Everything is done in the browser.
+
+- **The test** (`index.html`): what participants see. It has an information and consent page, a short questionnaire, a volume setting page,
+  an optional headphone check, then your listening parts and a thank-you page. Switching between versions is seamless and stays in sync,
+  so participants always compare the same moment. Progress is saved as they go, so a closed tab can carry on where it left off.
+- **The Test builder** (`builder.html`): set up your test with forms, not code. It checks your audio files (length, sample rate, peak level,
+  loudness), can make the ITU low-pass anchors for you, can match loudness, previews the whole test with the files on your computer, and tests
+  the connection to your Sheet.
+- **The analysis page** (`analysis.html`): drop in your results and get plots, tables and statistics for every part of the test.
+
+Supported test types:
+
+| Type | The question | Good for |
+|---|---|---|
+| **MUSHRA** (ITU-R BS.1534-3) | Rate each version against the reference, 0–100 | Comparing the quality of several versions: codecs, processing, rendering methods |
+| **A/B** | Which do you prefer? | Preference between two versions |
+| **ABX** | A and B differ: is X the same as A or B? | Can people hear a difference at all? |
+| **AXB** | Hear A, X, B in turn: does X match A or B? | Like ABX, with a fixed listening order |
+
+---
+
+## Read this first: public audio and ethics
+
+> **Everything in your GitLab project is public, including your audio files.** Anyone with the link can download them.
+> Only use audio you have the right to share: your own recordings, synthesised sounds, or material with a licence that allows it
+> (for example Creative Commons, and check its terms). **Do not use full commercial tracks.** Short excerpts of commercial music may still
+> need permission, so ask your supervisor if you're unsure.
+
+> **Ethics.** Get your project's ethical approval **before** you send the test to anyone (piloting with friends counts too).
+> Your information and consent page must match your ethics form: who you are, what participants will do, what data you keep and where
+> (your Google Sheet), how long you keep it, and that they can stop at any time. Don't collect anything that identifies people, such as names
+> or email addresses, unless your approval covers it. The test doesn't record names, emails or IP addresses.
+
+---
+
+## Step 1: Make your own copy
+
+1. Sign in to [gitlab.com](https://gitlab.com) (a free account is fine).
+2. Open this project and click **Fork** (top right). Choose your username as the namespace, leave the visibility as **Public**, and click **Fork project**.
+   You can give it a better name, e.g. `codec-listening-test`. The name becomes part of your test's web address.
+3. In **your** copy, go to **Settings → General → Visibility, project features, permissions**. Find **Pages**, set it to **Everyone**, and click **Save changes**.
+4. Go to **Build → Pipelines** and click **Run pipeline**, then **Run pipeline** again.
+   GitLab may ask you to verify your account before it will run (usually with a phone number). This is free.
+5. When the pipeline shows **Passed** (about a minute), go to **Deploy → Pages**. Untick **Use unique domain** and save.
+   Your site's address is shown there, and looks like **`https://<your-username>.gitlab.io/<project-name>/`**.
+6. Open that address. You should see the demo test. Add `builder.html` to the end of the address for the Test builder.
+
+Every time you commit a change, the site rebuilds itself within a minute or two.
+
+## Step 2: Upload your audio
+
+1. In your project, open the **`audio`** folder. Click **+** (next to the folder name) → **Upload file**, choose your files, and click **Upload file**.
+   You can upload several at once.
+2. You can delete the `demo_*.wav` files once your own test is set up.
+
+Tips for the files:
+
+- **WAV, 16 or 24-bit** works in every browser. FLAC works in most browsers. Avoid MP3, AAC and Ogg for the *stimuli*: their encoder delay and
+  padding break the sample-locked switching. If you're testing codecs, decode the coded files back to WAV and line them up with the reference.
+- Use **one sample rate** for everything (48 kHz is a good choice), and make every version of a clip **the same length**.
+- Keep excerpts short: **5–15 s** is typical for MUSHRA. Participants can loop any part.
+- Leave some headroom: peaks at about −1 dBFS or lower.
+- Use file names without spaces, e.g. `piano_ref.wav`, `piano_codecA_64k.wav`. File names are case-sensitive on the web.
+
+## Step 3: Build your test
+
+1. Open **`https://<your-username>.gitlab.io/<project-name>/builder.html`**.
+2. Drag the same audio files onto **1. Audio files**. The builder checks them and warns you about anything odd (different lengths or sample rates,
+   clipping). Nothing is uploaded: this is only for checking and the preview.
+3. Fill in steps 2–5: your details, the consent text (match your ethics form), the questionnaire, and one or more listening parts.
+   - **MUSHRA:** one trial per reference clip. Tick the versions to rate. A hidden reference is added automatically. **Make ITU anchors** creates the
+     3.5 kHz (low) and 7 kHz (mid) low-pass anchors from your reference. Download them with **Download the generated files** and upload them to `audio` too.
+   - **A/B, ABX, AXB:** one trial per pair of files. Set **Repeats**. The test balances which version appears as A, and what X is, for you.
+4. Press **Preview the test** and take it from start to finish. The preview uses the files on your computer and sends nothing.
+5. Press **Copy config.json**. In your GitLab project, open **`config.json`** → **Edit** → **Edit single file**, select everything, paste,
+   and click **Commit changes**.
+
+Your work in the builder is saved in your browser, so you can come back to it later. **Load this project's config.json** reloads what is in GitLab.
+
+## Step 4: Connect a Google Sheet
+
+This is where your results will go. It takes about five minutes, once.
+
+1. Go to [sheets.google.com](https://sheets.google.com) and create a **blank spreadsheet**. Name it, e.g. "Listening test results".
+2. In the Sheet, click **Extensions → Apps Script**.
+3. Delete everything in the editor, and paste in the whole of [`apps-script/Code.gs`](apps-script/Code.gs) from this project. Click **Save** (the disk icon).
+4. Click **Deploy → New deployment**. Click the cog next to "Select type" and choose **Web app**. Set:
+   - **Execute as:** Me
+   - **Who has access:** **Anyone**
+5. Click **Deploy**, then **Authorise access** and choose your Google account. Google will warn that the app isn't verified, because you wrote it.
+   Click **Advanced → Go to … (unsafe)** → **Allow**. The script can only write to this one Sheet.
+6. Copy the **Web app URL**. It ends in `/exec`.
+7. In the Test builder, paste it into **5. Where the results go** and press **Test the connection**. You should see "Connected to your Sheet".
+   Then copy `config.json` into GitLab again (step 3.5).
+
+When people take the test, two tabs appear in your Sheet:
+
+- **Results:** one row per rating or answer, sent after each part of the test.
+- **Participants:** one row per person, with their questionnaire answers, headphone check result and whether they finished.
+
+Notes:
+
+- If your university Google account won't let you choose **Anyone**, use a personal Gmail account instead, and say so in your ethics form.
+- If you edit the script later, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. That keeps the same URL.
+- Participants can also download their answers at the end, as a back-up. If saving fails, they're asked to email the file to you.
+
+## Step 5: Try it, then share it
+
+1. Take your own test from your site, from start to finish, and check that rows arrive in the Sheet.
+2. Pilot it with two or three people (if your ethics approval allows this). Ask how long it took and whether anything was unclear.
+3. **Delete the pilot rows from both tabs of the Sheet** before the real participants start (keep the header row).
+4. Share the link: `https://<your-username>.gitlab.io/<project-name>/`.
+   If you give people ID codes (e.g. from Prolific), add `?pid=CODE` to the link and it is saved with their answers.
+
+Don't change your test once real participants have started. If you must, give it a new **Test ID** in the builder so the two versions can be told apart.
+
+## Step 6: Analyse your results
+
+1. In the Sheet, open the **Results** tab and choose **File → Download → Comma-separated values (.csv)**.
+2. Open **`analysis.html`** on your site and drop the CSV in. You can add CSV files that participants emailed you too. Rows that appear twice are only counted once.
+   **Try it with the example data** shows what you'll get.
+
+You'll get:
+
+- **MUSHRA:** box plots, means with 95% confidence intervals, a Friedman test, and Wilcoxon signed-rank tests between every pair of conditions
+  (Holm-corrected). The ITU-R BS.1534-3 post-screening is on by default: it leaves out listeners who rated the hidden reference below 90 in more
+  than 15% of trials.
+- **A/B:** how many people preferred each version, with a binomial test.
+- **ABX / AXB:** % correct for each participant and pooled, with binomial tests against guessing.
+- Options to leave out practice parts, people who failed the headphone check, and people who didn't finish.
+- Downloads of each plot (SVG for your report, or PNG) and of tidy data and summary tables (CSV).
+
+Confirm your key results in R, SPSS, MATLAB or Python using the tidy data. For example, in R:
+
+```r
+d <- read.csv("mushra_codec_tidy.csv")
+friedman.test(rating ~ condition_id | interaction(session_id, trial_id), data = d)
+```
+
+and in MATLAB:
+
+```matlab
+T = readtable('mushra_codec_tidy.csv');
+groupsummary(T, 'condition_label', {'mean', 'std'}, 'rating')
+```
+
+---
+
+## Good practice
+
+- **MUSHRA (ITU-R BS.1534-3):** include the hidden reference and at least the low anchor (3.5 kHz low-pass). Keep to 12 or fewer versions per
+  trial, and to excerpts that show the differences you care about. About 20 experienced listeners is typical. Add a short practice part
+  with one easy trial so people learn the interface. Tick **This is a practice part** and it is left out of the analysis.
+- **Loudness:** listeners prefer louder versions. Unless loudness is what you're testing, tick **Match loudness within each trial**.
+  The builder measures each file (ITU-R BS.1770 loudness) and applies a gain at playback.
+- **ABX / AXB:** with 10 repeats a listener needs 9 or more correct for p < 0.05. Use more repeats if the differences are small.
+- **Headphones:** the headphone check (Woods et al., 2017) catches most people listening on loudspeakers. Decide in advance (and say in your
+  report) whether you'll exclude those who fail it.
+- **Level:** browsers can't calibrate playback level. Use the volume setting page, and tell participants not to change the volume during the test.
+  Mention this limitation in your method section.
+
+## The results columns
+
+| Column | Meaning |
+|---|---|
+| `session_id` | A random ID for each participant (one per sitting) |
+| `participant_id` | The ID they typed, or `?pid=` from the link |
+| `block_id`, `block_type`, `block_title` | Which part of the test (`mushra`, `ab`, `abx`, `axb`) |
+| `trial_id`, `trial_title`, `presentation`, `repeat` | Which trial, its position in the order they heard, and which repeat |
+| `condition_id`, `condition_label`, `role`, `rating` | MUSHRA: the version, its role (`condition`, `hidden_reference`, `anchor_low`, `anchor_mid`) and the 0–100 rating |
+| `position` | MUSHRA: which numbered button the version had on screen |
+| `plays`, `listen_s`, `reference_plays` | How often each version was selected, and for how long |
+| `a_id`, `b_id`, `a_label`, `b_label` | A/B, ABX, AXB: the two versions in the pair |
+| `choice`, `choice_label` | A/B: `a`, `b` or `none` (no preference). `shown_as_a` says which one was on the A button |
+| `x_is`, `answer`, `correct` | ABX/AXB: which version X really was, the answer, and 1 if correct |
+| `trial_s`, `comment` | Time spent on the trial, and any comment |
+| `headphone_pass`, `practice` | 1/0 flags used by the analysis |
+| `q_…` | The participant's questionnaire answers (one column per question) |
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The site shows a 404 page | Check the pipeline passed (**Build → Pipelines**), and that Pages is set to **Everyone** (step 1.3). |
+| The site asks people to sign in to GitLab | **Settings → General → Visibility → Pages: Everyone**. |
+| "This test isn't set up correctly" | `config.json` has a mistake. Make it again in the builder and paste the whole thing in. |
+| "The audio could not be loaded … 404" | The file isn't in `audio/`, or the name doesn't match exactly (it's case-sensitive). |
+| My changes don't show up | Wait for the pipeline to finish, then reload the page with **Ctrl+F5** (or **Cmd+Shift+R** on a Mac). |
+| No rows in the Sheet | Press **Test the connection** in the builder. Check **Who has access: Anyone**. If you changed the script, deploy a new version (step 4). |
+| No sound on an iPhone | The test switches iOS out of silent mode. If there's still no sound, open the link in Safari rather than in an app's built-in browser. |
+
+## Files
+
+```
+index.html, test.js, style.css, ios-audio.js   the test participants take
+config.json                                    your test's settings (make it with the builder)
+audio/                                         your audio files (the demo files can be deleted)
+builder.html, builder.js, builder.css          the Test builder
+analysis.html, analysis.js                     the analysis page
+apps-script/Code.gs                            paste into Google Apps Script (step 4)
+examples/example-results.csv                   made-up results for trying the analysis
+tools/                                         Python scripts that made the demo audio and example results (not needed)
+.gitlab-ci.yml                                 publishes the site with GitLab Pages (don't change)
+```
+
+## References
+
+- ITU-R BS.1534-3 (2015). *Method for the subjective assessment of intermediate quality level of audio systems.*
+- ITU-R BS.1770-4 (2015). *Algorithms to measure audio programme loudness and true-peak audio level.*
+- Woods, K. J. P., Siegel, M. H., Traer, J., & McDermott, J. H. (2017). Headphone screening to facilitate web-based auditory experiments.
+  *Attention, Perception, & Psychophysics, 79*(7), 2064–2072.
+
+---
+
+*For supervisors:* forks keep a link to this project. If the template is updated, students can click **Update fork** on their project page,
+as long as they haven't edited the same files. Students only edit `config.json` and the `audio` folder, so updates normally apply cleanly.
+To make step 4 shorter, you can set up one Google Sheet with the script already pasted in, and share a link ending in `/copy`
+(e.g. `https://docs.google.com/spreadsheets/d/<id>/copy`). Each student then only has to do the Deploy part.

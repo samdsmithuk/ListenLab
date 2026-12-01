@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results analysis</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="builder.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Listening test &middot; Results analysis</div>
+  <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a></nav>
+</header>
+
+<main class="wide">
+  <h1>Results analysis</h1>
+  <p class="lead">Load your results to see plots and statistics for every part of the test. Everything happens in this browser:
+    the files are not uploaded anywhere.</p>
+
+  <div class="card">
+    <h2>Load results</h2>
+    <p>Use any mix of:</p>
+    <ul class="how">
+      <li>the <b>Results</b> tab of your Google Sheet: <i>File &rarr; Download &rarr; Comma-separated values (.csv)</i> with that tab open;</li>
+      <li>CSV files that participants downloaded and sent to you.</li>
+    </ul>
+    <p class="muted small">Rows that appear in more than one file are counted only once.</p>
+    <div class="drop" id="drop">Drop CSV files here, or <label class="link-like">choose files<input type="file" id="files" multiple accept=".csv,text/csv" hidden></label></div>
+    <div class="actions"><button id="example">Try it with the example data</button><span class="muted small">12 made-up listeners who took the demo test</span></div>
+    <p id="load-msg" class="small"></p>
+  </div>
+
+  <div class="card" id="options" hidden>
+    <h2>Options</h2>
+    <label class="check"><input type="checkbox" id="o-practice"> Include practice parts</label>
+    <label class="check"><input type="checkbox" id="o-hp"> Leave out participants who failed the headphone check</label>
+    <label class="check"><input type="checkbox" id="o-incomplete"> Leave out participants who didn't finish every part</label>
+    <label class="check"><input type="checkbox" id="o-screen" checked> MUSHRA post-screening (ITU-R BS.1534-3): leave out participants who rated the hidden reference
+      below 90 in more than 15% of trials</label>
+    <label class="check"><input type="checkbox" id="o-anchor"> &hellip;and those who rated the mid anchor above 90 in more than 15% of trials</label>
+  </div>
+
+  <div id="out"></div>
+
+  <div class="card" id="method" hidden>
+    <h2>About the statistics</h2>
+    <ul class="how small">
+      <li><b>MUSHRA:</b> means with 95% confidence intervals (t distribution), and box plots (median, quartiles, whiskers to 1.5&times;IQR).
+        MUSHRA ratings are usually not normally distributed, so the tests are non-parametric: a <b>Friedman test</b> across all conditions
+        (each participant &times; trial is a block; incomplete blocks are dropped), then <b>Wilcoxon signed-rank tests</b> between every pair of
+        conditions with <b>Holm</b> correction. Exact p-values are used when there are no ties and n &le; 30, otherwise the normal approximation.
+        <i>r</i> = |z|/&radic;n is an effect size.</li>
+      <li><b>A/B:</b> a two-sided exact binomial test of version 1 against version 2 (50/50 if there is no preference). "No preference" answers are left out of the test.</li>
+      <li><b>ABX / AXB:</b> a one-sided exact binomial test against guessing (50% correct). This is done for each participant and for all answers pooled.
+        Pooling treats every answer as independent, so report the per-participant results too.</li>
+      <li>These pages are meant to help you explore and check your data. For your report, confirm the key results in R, SPSS, MATLAB or Python
+        using the <i>tidy data</i> download.</li>
+    </ul>
+  </div>
+</main>
+
+<script src="analysis.js"></script>
+</body>
+</html>
