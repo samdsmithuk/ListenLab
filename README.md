@@ -242,7 +242,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *Listening Test Template: Browser-based MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Birmingham City University. https://gitlab.com/SamDSmithUK/listeningtests
+> Smith, S. (2026). *Listening Test Template: Browser-based MUSHRA, A/B, ABX and AXB listening tests* (Version 1.0.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/listeningtests
 
 **BibTeX:**
 
@@ -252,7 +252,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
   title     = {Listening Test Template: Browser-based {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
   version   = {1.0.0},
-  publisher = {Birmingham City University},
+  publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/listeningtests}
 }
 ```
@@ -263,7 +263,7 @@ Please also cite the standards and methods you used, such as ITU-R BS.1534-3 for
 ## Licence
 
 MIT licence: you can use, copy, change and share this tool for free, including for commercial work, as long as you keep the copyright notice
-in [`LICENSE`](LICENSE) in any copy of the code. It comes with no warranty. © 2026 Dr Samuel Smith, Birmingham City University.
+in [`LICENSE`](LICENSE) in any copy of the code. It comes with no warranty. © 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University.
 
 ## References
 

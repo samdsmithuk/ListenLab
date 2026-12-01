@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Smith
     given-names: Samuel
-    affiliation: Birmingham City University
+    affiliation: Department of Computer Science, Birmingham City University
 version: 1.0.0
 date-released: 2026-12-01
 license: MIT
