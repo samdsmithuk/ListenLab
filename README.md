@@ -52,7 +52,10 @@ These steps use **GitLab**. If you'd rather use **GitHub**, follow [Using GitHub
 2. Open this project and click **Fork** (top right). Choose your username as the namespace, leave the visibility as **Public**, and click **Fork project**.
    You can give it a better name, e.g. `codec-listening-test`. The name becomes part of your test's web address.
 3. In **your** copy, go to **Settings → General → Visibility, project features, permissions**. Find **Pages**, set it to **Everyone**, and click **Save changes**.
-4. Go to **Build → Pipelines** and click **Run pipeline**, then **Run pipeline** again.
+4. Go to **Build → Pipelines**. A new fork has no pipelines yet ("There are currently no pipelines"), so start the first one yourself:
+   click **New pipeline** (top right), leave the branch as `main`, and click **New pipeline** again. (Older versions of GitLab call this
+   button **Run pipeline**.) After this, every commit starts a pipeline by itself. If there's no such button, turn on **CI/CD** under
+   **Settings → General → Visibility, project features, permissions**.
    GitLab may ask you to verify your account before it will run (usually with a phone number). This is free.
 5. When the pipeline shows **Passed** (about a minute), go to **Deploy → Pages**. Untick **Use unique domain** and save.
    Your site's address is shown there, and looks like **`https://<your-username>.gitlab.io/<project-name>/`**.
