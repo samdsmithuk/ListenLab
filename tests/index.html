@@ -23,7 +23,7 @@
 (async () => {
   const get = async (f) => { const r = await fetch('../' + f, { cache: 'no-store' }); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.text(); };
   const js = {};
-  for (const f of ['test.js', 'builder.js', 'analysis.js', 'stats.js', 'ios-audio.js', 'apps-script/Code.gs', 'tests/tests.js']) js[f] = await get(f);
+  for (const f of ['test.js', 'builder.js', 'analysis.js', 'stats.js', 'ios-audio.js', 'progress.js', 'apps-script/Code.gs', 'tests/tests.js']) js[f] = await get(f);
   const exists = async (p) => { try { return (await fetch('../' + p, { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) { return false; } };
   const res = await ListenLabTests.runAll({ S: window.ListenLabStats, gs: await get('apps-script/Code.gs'), config: await get('config.json'), js, exists });
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

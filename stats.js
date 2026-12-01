@@ -93,6 +93,20 @@
   };
   S.betainv = (p, a, b) => { let lo = 0, hi = 1; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (S.betai(a, b, m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
   S.clopper = (k, n) => [k === 0 ? 0 : S.betainv(0.025, k, n - k + 1), k === n ? 1 : S.betainv(0.975, k + 1, n - k)];   // exact 95% CI
+  // ---- planning: how many trials or listeners (power 0.8, alpha 0.05 unless given)
+  S.pmf = (i, n, p) => Math.exp(S.lchoose(n, i) + i * Math.log(p) + (n - i) * Math.log(1 - p));
+  /** one-sided exact binomial test against guessing: power when the true chance of a right answer is p */
+  S.powerGE = (n, p, alpha = 0.05) => { let s = 0; for (let i = S.critical(n, alpha); i <= n; i++) s += S.pmf(i, n, p); return s; };
+  /** two-sided exact binomial test against 50/50 */
+  S.power2 = (n, p, alpha = 0.05) => { let s = 0; for (let i = 0; i <= n; i++) if (S.binom2(i, n) <= alpha) s += S.pmf(i, n, p); return s; };
+  S.trialsFor = (p, power = 0.8, alpha = 0.05) => { for (let n = 1; n <= 400; n++) if (S.powerGE(n, p, alpha) >= power) return n; return Infinity; };
+  S.listenersForPreference = (p, power = 0.8, alpha = 0.05) => { for (let n = 5; n <= 3000; n++) if (S.power2(n, p, alpha) >= power) return n; return Infinity; };
+  /** paired t test (two-sided): listeners to detect a mean difference `diff` when the differences have SD `sd` (matches R's power.t.test) */
+  S.pairedN = (diff, sd, power = 0.8, alpha = 0.05) => {
+    const d = Math.abs(diff) / sd;
+    for (let n = 3; n <= 5000; n++) { const df = n - 1; if (1 - S.tcdf(S.tinv(1 - alpha / 2, df) - d * Math.sqrt(n), df) >= power) return n; }
+    return Infinity;
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = S;
   else root.ListenLabStats = S;
 })(typeof window !== 'undefined' ? window : this);

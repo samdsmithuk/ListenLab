@@ -1,20 +1,20 @@
 /** @OnlyCurrentDoc  (this limits the script to the Sheet it is attached to: it can't see any of your other files) */
 
 // =====================================================================================
-//   YOUR SETTINGS: the only two lines you might change
+//   YOUR SETTINGS
 // =====================================================================================
 //
+//   The easy way: you don't need to edit anything here. Back in your Sheet, use the
+//   ListenLab menu (next to Help) -> "Set the analysis password". Settings made there
+//   work straight away, with no new deployment.
+//
+//   The old way still works too:
 //   1. A password for reading your results on the ListenLab analysis page.
 //      Put it between the quotes, e.g.   var READ_KEY = 'tR7qW2mKx9';
-//      Leave it as '' to switch reading off. Never put it in the Test builder: that is public.
 var READ_KEY = '';
-//
-//   2. Optional: your Test ID (step 2 of the Test builder), so this Sheet only accepts results
-//      from that test, e.g.   var TEST_ID = 'my-listening-test';
+//   2. Optional: your Test ID, so this Sheet only accepts results from that test.
 var TEST_ID = '';
-//
-//   After changing either line: click Save, then Deploy -> Manage deployments -> the pencil (Edit)
-//   -> Version: New version -> Deploy. (Saving on its own is not enough.)
+//   After changing either line: Save, then Deploy -> Manage deployments -> Edit -> New version -> Deploy.
 // =====================================================================================
 
 
@@ -32,6 +32,11 @@ var TEST_ID = '';
  * The analysis page can read the results back, but only with the password in READ_KEY.
  */
 
+/** Settings made from the ListenLab menu are kept in the script's properties; the lines above are the fallback. */
+function prop(k) { try { return PropertiesService.getScriptProperties().getProperty(k) || ''; } catch (e) { return ''; } }
+function readKey() { return prop('READ_KEY') || READ_KEY; }
+function testId() { return prop('TEST_ID') || TEST_ID; }
+
 var RESULTS = 'Results';
 var PARTICIPANTS = 'Participants';
 
@@ -44,7 +49,7 @@ function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName(), testId: TEST_ID || null, canRead: !!READ_KEY });
+    if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName(), testId: testId() || null, canRead: !!readKey(), menu: true });
     if (data.kind === 'read') return readAll(ss, data.key);
     if (data.kind === 'assign') {   // how many participants so far: used to balance test groups and part orders
       var sh = ss.getSheetByName(PARTICIPANTS);
@@ -64,8 +69,8 @@ function doPost(e) {
 
 /** Send both tabs back to the analysis page, if the password matches. */
 function readAll(ss, key) {
-  if (!READ_KEY) return json({ ok: false, error: 'Reading is switched off: this Sheet has no password yet', code: 'no_key' });
-  if (String(key || '') !== READ_KEY) { Utilities.sleep(1500); return json({ ok: false, error: 'Wrong password', code: 'wrong_key' }); }
+  if (!readKey()) return json({ ok: false, error: 'Reading is switched off: this Sheet has no password yet', code: 'no_key' });
+  if (String(key || '') !== readKey()) { Utilities.sleep(1500); return json({ ok: false, error: 'Wrong password', code: 'wrong_key' }); }
   return json({ ok: true, sheet: ss.getName(), results: readTab(ss.getSheetByName(RESULTS)), participants: readTab(ss.getSheetByName(PARTICIPANTS)) });
 }
 
@@ -84,7 +89,8 @@ function check(data) {
   if (!data || (data.kind !== 'rows' && data.kind !== 'session')) throw new Error('Unknown request');
   var s = data.session;
   if (!s || typeof s !== 'object' || !/^[a-z0-9]{3,32}$/.test(String(s.session_id || ''))) throw new Error('Missing or invalid session');
-  if (TEST_ID && s.test_id !== TEST_ID) throw new Error('This Sheet only accepts results from the test "' + TEST_ID + '"');
+  var only = testId();
+  if (only && s.test_id !== only) throw new Error('This Sheet only accepts results from the test "' + only + '"');
   var rows = data.rows || [];
   if (!Array.isArray(rows)) throw new Error('Rows must be a list');
   if (rows.length > MAX_ROWS) throw new Error('Too many rows in one request');
@@ -162,4 +168,55 @@ function upsert(sh, obj, key) {
   var old = row > 0 ? sh.getRange(row, 1, 1, head.length).getValues()[0] : [];
   var values = [head.map(function (h, j) { return obj[h] !== undefined ? cell(obj[h]) : (old[j] !== undefined ? old[j] : ''); })];
   sh.getRange(row > 0 ? row : n + 1, 1, 1, head.length).setValues(values);
+}
+
+
+// =====================================================================================
+//   The ListenLab menu in your Sheet: settings without editing code
+// =====================================================================================
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('ListenLab')
+    .addItem('Set the analysis password', 'menuPassword')
+    .addItem('Only accept one test (optional)', 'menuTestId')
+    .addSeparator()
+    .addItem('How to connect this Sheet', 'menuHelp')
+    .addToUi();
+}
+
+function menuPassword() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Analysis password',
+    'Type a password for reading your results on the ListenLab analysis page (letters and numbers only, 8 or more).\n' +
+    'Leave it empty and press OK to have one made for you.\n\nIt works straight away: no new deployment is needed.',
+    ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var k = r.getResponseText().trim();
+  if (!k) { var c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; for (var i = 0; i < 12; i++) k += c.charAt(Math.floor(Math.random() * c.length)); }
+  if (!/^[A-Za-z0-9]{8,64}$/.test(k)) { ui.alert('Please use 8 or more letters and numbers only.'); return; }
+  PropertiesService.getScriptProperties().setProperty('READ_KEY', k);
+  ui.alert('Password set', 'Your password is:\n\n' + k + '\n\nKeep it somewhere safe. Type it into the Password box on the ListenLab analysis page.', ui.ButtonSet.OK);
+}
+
+function menuTestId() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Only accept one test',
+    'Optional. Type your Test ID (step 2 of the Test builder) so this Sheet only accepts results from that test.\n' +
+    'Leave it empty to accept any test. Now: ' + (testId() || 'any test'), ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var id = r.getResponseText().trim().toLowerCase();
+  if (id && !/^[a-z0-9_-]{1,64}$/.test(id)) { ui.alert('A Test ID has only letters, numbers, - and _.'); return; }
+  if (id) PropertiesService.getScriptProperties().setProperty('TEST_ID', id); else PropertiesService.getScriptProperties().deleteProperty('TEST_ID');
+  ui.alert(id ? 'This Sheet now only accepts results from "' + id + '".' : 'This Sheet now accepts results from any test.');
+}
+
+function menuHelp() {
+  SpreadsheetApp.getUi().alert('Connect this Sheet to your test',
+    '1. Click Extensions -> Apps Script.\n' +
+    '2. Click Deploy -> New deployment.\n' +
+    '3. Click the gear next to "Select type" and choose Web app.\n' +
+    '4. Set "Who has access" to Anyone, and click Deploy.\n' +
+    '5. Click Authorise access, choose your account, then Advanced -> Go to ListenLab results (unsafe) -> Allow. (This is your own script.)\n' +
+    '6. Copy the Web app URL (it ends in /exec) and paste it into the Test builder, step 5.',
+    SpreadsheetApp.getUi().ButtonSet.OK);
 }

@@ -176,13 +176,18 @@
   drop.addEventListener('drop', (ev) => { ev.preventDefault(); drop.classList.remove('over'); addFiles(ev.dataTransfer.files); });
 
   /* ------------------------------------------------------------------ anchors (ITU-R BS.1534-3) */
-  function encodeWav(buf) {
-    const ch = buf.numberOfChannels, n = buf.length, d = [...Array(ch)].map((_, c) => buf.getChannelData(c));
-    const v = new DataView(new ArrayBuffer(44 + n * ch * 2)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-    s(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
-    v.setUint16(22, ch, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
-    s(36, 'data'); v.setUint32(40, n * ch * 2, true);
-    let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const x = Math.max(-1, Math.min(1, d[c][i])); v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+  function encodeWav(buf, bits = 16) {
+    const ch = buf.numberOfChannels, n = buf.length, d = [...Array(ch)].map((_, c) => buf.getChannelData(c)), B = bits / 8;
+    const v = new DataView(new ArrayBuffer(44 + n * ch * B)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    s(0, 'RIFF'); v.setUint32(4, 36 + n * ch * B, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, ch, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * B, true); v.setUint16(32, ch * B, true); v.setUint16(34, bits, true);
+    s(36, 'data'); v.setUint32(40, n * ch * B, true);
+    let o = 44;
+    for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+      const x = Math.max(-1, Math.min(1, d[c][i]));
+      if (B === 2) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+      else { const q = Math.round(x * 8388607); v.setUint8(o, q & 255); v.setUint8(o + 1, (q >> 8) & 255); v.setUint8(o + 2, (q >> 16) & 255); o += 3; }
+    }
     return new Blob([v], { type: 'audio/wav' });
   }
   async function lowpass(buf, fc) {
@@ -226,6 +231,133 @@
     return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
   }
   function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+  /* ------------------------------------------------------------------ prepare my audio */
+  const stemOf = (n) => n.replace(/\.[^.]+$/, '');
+  /** what each file should be as long as: the first file of each trial that uses it */
+  function targetLengths() {
+    const t = new Map(), dur = (p) => { const e = lib.get(fileName(p)); return e && e.duration; };
+    cfg.blocks.forEach((b) => b.trials.forEach((tr) => {
+      const files = b.type === 'mushra' ? [tr.reference, ...tr.conditions.map((c) => c.file)] : b.type === 'acr' ? [] : [tr.a.file, tr.b.file];
+      const d = files[0] && dur(files[0]); if (!d) return;
+      files.slice(1).forEach((f) => { if (f && !t.has(fileName(f))) t.set(fileName(f), d); });
+    }));
+    return t;
+  }
+  function prepProblems() {
+    const es = [...lib.values()].filter((e) => e.buffer), out = [];
+    const rates = new Set(es.map((e) => e.sr || e.buffer.sampleRate)); if (rates.size > 1) out.push(`${rates.size} different sample rates`);
+    const tl = targetLengths(); let n = 0; tl.forEach((d, nm) => { const e = lib.get(nm); if (e && e.duration && Math.abs(e.duration - d) > 0.005) n++; });
+    if (n) out.push(`${n} file${n > 1 ? 's' : ''} a different length from the rest of the trial`);
+    const nw = es.filter((e) => !/\.wav$/i.test(e.name)).length; if (nw) out.push(`${nw} file${nw > 1 ? 's' : ''} that aren't WAV`);
+    return out;
+  }
+  function updatePrep() {
+    const es = [...lib.values()].filter((e) => e.buffer);
+    $('#prep').hidden = !es.length; if (!es.length) return;
+    const p = prepProblems();
+    $('#prep-why').innerHTML = p.length ? `<span class="warn-txt">Found ${list(p)}.</span> Preparing your audio fixes this.` : 'Your files already look consistent. You can still use this to change the loudness or format.';
+    const rates = {}; es.forEach((e) => { const r = e.sr || e.buffer.sampleRate; rates[r] = (rates[r] || 0) + 1; });
+    const common = +Object.keys(rates).sort((a, b) => rates[b] - rates[a])[0];
+    const sel = $('#prep-sr-val'); if (!sel.dataset.touched && [44100, 48000].includes(common)) sel.value = String(common);
+  }
+  const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  $('#prep-sr-val').addEventListener('change', (e) => { e.target.dataset.touched = 1; });
+  async function resample(buf, sr) {
+    const oc = new OfflineAudioContext(buf.numberOfChannels, Math.max(1, Math.round(buf.duration * sr)), sr), s = oc.createBufferSource();
+    s.buffer = buf; s.connect(oc.destination); s.start(); return oc.startRendering();
+  }
+  function fitLength(buf, n) {
+    const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: n, sampleRate: buf.sampleRate }), fade = Math.min(n, Math.round(0.01 * buf.sampleRate));
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const src = buf.getChannelData(c), dst = out.getChannelData(c); dst.set(src.subarray(0, Math.min(n, src.length)));
+      if (src.length > n) for (let i = 0; i < fade; i++) dst[n - 1 - i] *= i / fade;   // cut: fade out over 10 ms, so there's no click
+    }
+    return out;
+  }
+  function scaled(buf, g) {
+    const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: buf.length, sampleRate: buf.sampleRate });
+    for (let c = 0; c < buf.numberOfChannels; c++) { const s = buf.getChannelData(c), d = out.getChannelData(c); for (let i = 0; i < s.length; i++) d[i] = s[i] * g; }
+    return out;
+  }
+  const peakOf = (buf) => { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; } } return pk; };
+  $('#prep-go').addEventListener('click', async () => {
+    const btn = $('#prep-go'), out = $('#prep-out'), es = [...lib.values()].filter((e) => e.buffer && !e.generated);
+    const sr = $('#prep-sr').checked ? +$('#prep-sr-val').value : null, doLen = $('#prep-len').checked;
+    const target = $('#prep-lufs').checked ? +$('#prep-lufs-val').value : null, bits = $('#prep-24').checked ? 24 : 16;
+    btn.disabled = true; out.textContent = 'Preparing… this can take a little while for long files.';
+    try {
+      const tl = targetLengths(), files = [], report = [], renamed = new Map();
+      for (const e of es) {
+        let buf = e.buffer; const did = [];
+        if (sr && buf.sampleRate !== sr) { buf = await resample(buf, sr); did.push(`${e.buffer.sampleRate / 1000} → ${sr / 1000} kHz`); }
+        const d = doLen && tl.get(e.name);
+        if (d) { const n = Math.round(d * buf.sampleRate); if (Math.abs(n - buf.length) > 1) { did.push(`${buf.length > n ? 'cut' : 'padded'} to ${d.toFixed(2)} s`); buf = fitLength(buf, n); } }
+        if (target != null) {
+          const L = lufs(buf);
+          if (L != null) {
+            let g = target - L; const pk = peakOf(buf), room = -1 - 20 * Math.log10(pk || 1e-9);
+            if (g > room) { did.push(`loudness ${L.toFixed(1)} → ${(L + room).toFixed(1)} LUFS (turned up only as far as −1 dBFS peak)`); g = room; }
+            else if (Math.abs(g) > 0.05) did.push(`loudness ${L.toFixed(1)} → ${target} LUFS`);
+            if (Math.abs(g) > 0.05) buf = scaled(buf, Math.pow(10, g / 20));
+          }
+        }
+        const name = `${stemOf(e.name)}.wav`; if (name !== e.name) { renamed.set(e.name, name); did.push('converted to WAV'); }
+        const f = new File([encodeWav(buf, bits)], name, { type: 'audio/wav' });
+        files.push(f); report.push([name, did]);
+      }
+      saveBlob(await zip(files), 'prepared-audio.zip');
+      // use the prepared files in the builder from now on, and follow any renamed files in the test
+      renamed.forEach((nw, old) => { const e = lib.get(old); if (e && e.url) URL.revokeObjectURL(e.url); lib.delete(old); });
+      if (renamed.size) {
+        const walk = (o) => { if (Array.isArray(o)) o.forEach((x, i) => { if (typeof x === 'string') { const m = renamed.get(fileName(x)); if (m && x.startsWith('audio/')) o[i] = `audio/${m}`; } else walk(x); });
+          else if (o && typeof o === 'object') Object.keys(o).forEach((k) => { const x = o[k]; if (typeof x === 'string') { const m = renamed.get(fileName(x)); if (m && x.startsWith('audio/')) o[k] = `audio/${m}`; } else walk(x); }); };
+        walk(cfg); save();
+      }
+      files.forEach((f) => { const old = lib.get(f.name); if (old && old.url) URL.revokeObjectURL(old.url); const e = { name: f.name, file: f, url: URL.createObjectURL(f), status: 'analysing', generated: false }; lib.set(f.name, e); analyse(e); });
+      render();
+      const changed = report.filter(([, d]) => d.length);
+      out.innerHTML = `<p class="ok-txt">&#10003; Downloaded <b>prepared-audio.zip</b> with ${files.length} file${files.length > 1 ? 's' : ''}. Upload them to your project's <code>audio</code> folder, replacing the old ones.</p>` +
+        (renamed.size ? `<p>${renamed.size} file${renamed.size > 1 ? 's are' : ' is'} now WAV, and the test has been updated to use the new name${renamed.size > 1 ? 's' : ''}: copy the settings again in step 6.</p>` : '') +
+        (changed.length ? `<ul>${changed.map(([n, d]) => `<li><code>${esc(n)}</code>: ${esc(d.join('; '))}</li>`).join('')}</ul>` : '<p class="muted">Nothing needed changing apart from the format.</p>');
+    } catch (err) { console.error(err); out.innerHTML = `<span class="bad">Something went wrong: ${esc(err.message)}</span>`; }
+    btn.disabled = false;
+  });
+
+  /* ------------------------------------------------------------------ how many participants */
+  const PLAN = {
+    abx: { a: ['How often is someone who can hear it right? (%)', 75, 55, 99, 1], b: null },
+    ab: { a: ['What share of people do you expect to prefer one version? (%)', 65, 52, 95, 1], b: null },
+    mushra: { a: ['Smallest difference that matters (points)', 10, 1, 50, 1], b: ['How much listeners differ (SD of the differences, points)', 15, 1, 50, 1] },
+    mos: { a: ['Smallest difference that matters (scale points)', 0.5, 0.1, 3, 0.1], b: ['How much listeners differ (SD of the differences)', 0.8, 0.1, 3, 0.1] },
+  };
+  function planInputs() {
+    const k = $('#pl-kind').value, P = PLAN[k], inp = (id, [label, v, min, max, step]) => `<label class="field">${label}<input type="number" id="${id}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`;
+    $('#pl-inputs').innerHTML = inp('pl-a', P.a) + (P.b ? inp('pl-b', P.b) : '');
+    planOut();
+  }
+  function planOut() {
+    const S = window.ListenLabStats, k = $('#pl-kind').value, a = +$('#pl-a').value, b = $('#pl-b') ? +$('#pl-b').value : 0, out = $('#pl-out');
+    if (!S || !(a > 0)) { out.textContent = ''; return; }
+    if (k === 'abx') {
+      const p = a / 100; if (p <= 0.5 || p >= 1) { out.textContent = 'Enter a number between 51 and 99.'; return; }
+      const n = S.trialsFor(p), rep = (cfg.blocks.find((x) => x.type === 'abx' || x.type === 'axb') || {}).repeats;
+      out.innerHTML = `Each listener needs about <b>${n} trials</b> to show they can hear it. ` +
+        `<span class="muted">With fewer, someone who is right ${a}% of the time will often look like they are guessing.</span>` +
+        (rep ? ` Your ABX/AXB part has ${rep} repeat${rep > 1 ? 's' : ''} of each pair, which finds them ${Math.round(100 * S.powerGE(rep, p))}% of the time.` : '') +
+        ' <span class="muted">For the group as a whole, 15–20 listeners is typical.</span>';
+    } else if (k === 'ab') {
+      const p = a / 100; if (p <= 0.5 || p >= 1) { out.textContent = 'Enter a number between 51 and 95.'; return; }
+      out.innerHTML = `You need about <b>${S.listenersForPreference(p)} participants</b>, each answering once.`;
+    } else {
+      if (!(b > 0)) { out.textContent = ''; return; }
+      const n = S.pairedN(a, b), w = Math.max(6, Math.ceil(n * 1.15));
+      out.innerHTML = `You need about <b>${w} listeners</b>. <span class="muted">(${n} for a paired t-test; the analysis uses the Wilcoxon test, which needs about 15% more.)</span>`;
+    }
+  }
+  $('#pl-kind').addEventListener('change', planInputs);
+  $('#pl-inputs').addEventListener('input', planOut);
+  planInputs();
+
   $('#download-generated').addEventListener('click', async () => {
     const files = [...lib.values()].filter((e) => e.generated).map((e) => e.file);
     if (files.length) saveBlob(await zip(files), 'generated-audio.zip');
@@ -250,7 +382,7 @@
   const fmtDur = (s) => (s == null ? '' : s.toFixed(2) + ' s');
   function renderLib() {
     const names = libNames(), used = new Set([...referencedFiles()].map(fileName));
-    if (!names.length) { $('#lib').innerHTML = '<p class="muted small">No files yet.</p>'; $('#gen-actions').hidden = true; return; }
+    if (!names.length) { $('#lib').innerHTML = '<p class="muted small">No files yet.</p>'; $('#gen-actions').hidden = true; $('#prep').hidden = true; return; }
     $('#lib').innerHTML = `<div class="table-wrap"><table class="lib"><caption class="sr-only">Your audio files</caption><thead><tr><th>File</th><th>Length</th><th>Rate</th><th>Bits</th><th>Ch</th><th>Peak</th><th>Loudness</th><th></th><th></th></tr></thead><tbody>${names.map((n) => {
       const e = lib.get(n);
       if (!e) return `<tr class="missing"><td><code>${esc(n)}</code></td><td colspan="6" class="muted">In config.json but not added here, so it can't be checked or previewed.</td><td>${used.has(n) ? '<span class="tag">used</span>' : ''}</td><td></td></tr>`;
@@ -262,6 +394,7 @@
         <td><button class="small-btn" data-act="play" data-name="${esc(n)}" title="Listen" aria-label="Listen to ${esc(n)}">&#9654;</button> <button class="small-btn" data-act="removeFile" data-name="${esc(n)}" title="Remove from this list" aria-label="Remove ${esc(n)} from the list">&times;</button></td></tr>`;
     }).join('')}</tbody></table></div>`;
     $('#gen-actions').hidden = ![...lib.values()].some((e) => e.generated);
+    updatePrep();
   }
   const fileOpts = (blankLabel = 'Choose a file…') => `<option value="">${blankLabel}</option>` + libNames().map((n) => `<option value="audio/${esc(n)}">${esc(n)}</option>`).join('');
 
@@ -766,10 +899,10 @@
       const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'ping' }), signal: ctl.signal });
       const j = await r.json();
       if (!j.ok) st.innerHTML = `<span class="bad">The script replied with an error: ${esc(j.error)}</span>`;
-      else if (j.testId && j.testId !== cfg.id) st.innerHTML = `<span class="bad">Connected to "${esc(j.sheet || '')}", but that Sheet only accepts the test "${esc(j.testId)}" and this test's ID is "${esc(cfg.id)}". Results would be rejected: change TEST_ID in the script (and deploy a new version), or change the Test ID in step 2.</span>`;
+      else if (j.testId && j.testId !== cfg.id) st.innerHTML = `<span class="bad">Connected to "${esc(j.sheet || '')}", but that Sheet only accepts the test "${esc(j.testId)}" and this test's ID is "${esc(cfg.id)}". Results would be rejected: in your Sheet, use the <b>ListenLab</b> menu &rarr; <b>Only accept one test</b> to change it, or change the Test ID in step 2.</span>`;
       else st.innerHTML = `<span class="ok-txt">&#10003; Connected to your Sheet "${esc(j.sheet || '')}"${j.testId ? ', locked to this test' : ''}.</span>` +
-        (j.testId === undefined ? ' <span class="muted">This Sheet has an older copy of the script: paste in the latest <code>Code.gs</code> and deploy a new version for the extra checks.</span>'
-          : !j.testId ? ` <span class="muted">Tip: set <code>TEST_ID = '${esc(cfg.id)}'</code> at the top of the script so the Sheet only accepts this test.</span>` : '');
+        (!j.menu ? ' <span class="muted">This Sheet has an older copy of the script. It still works, but the latest <code>Code.gs</code> adds a ListenLab menu that makes the settings easier (paste it in and deploy a new version).</span>'
+          : !j.testId ? ` <span class="muted">Optional: in your Sheet, use the <b>ListenLab</b> menu &rarr; <b>Only accept one test</b> and type <code>${esc(cfg.id)}</code>.</span>` : '');
     } catch (e) {
       st.innerHTML = `<span class="bad">${e.name === 'AbortError' ? 'No answer after 30 seconds.' : 'No answer from the script.'}</span> The usual causes:` + '<ul class="causes"><li>The URL must end in <code>/exec</code>. Copy it from <b>Deploy &rarr; Manage deployments</b>.</li><li>"Who has access" must be <b>Anyone</b>.</li><li>An ad blocker, or a work or university network, may be blocking Google scripts. Try another browser, or your mobile data.</li></ul>' +
         '<span class="muted">If you changed the script, deploy a <b>new version</b> and test again.</span>';

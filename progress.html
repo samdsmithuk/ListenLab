@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test progress</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="builder.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to the progress</a>
+<header class="topbar">
+  <div class="brand">ListenLab &middot; Progress</div>
+  <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a><a href="analysis.html">Analysis</a></nav>
+</header>
+
+<main class="wide" id="main">
+  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <h1>Test progress</h1>
+  <p class="lead">See how your test is going while you recruit: how many people have started and finished, how long it takes, and where people stop.
+    It reads your Google Sheet with the same password as the analysis page.</p>
+
+  <div class="card" id="connect">
+    <label class="field">Web-app URL <span class="muted small" id="p-url-note"></span>
+      <input id="p-url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
+    <label class="field">Password<input id="p-key" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="check small"><input type="checkbox" id="p-remember"> Remember on this computer <span class="muted">(only on your own computer)</span></label>
+    <div class="actions"><button id="p-go" class="primary">Show progress</button>
+      <label class="check small"><input type="checkbox" id="p-auto"> Update every minute</label></div>
+    <p id="p-state" class="small" role="status"></p>
+    <p class="muted small">No password yet? In your results Sheet, click the <b>ListenLab</b> menu &rarr; <b>Set the analysis password</b>.</p>
+  </div>
+
+  <div id="p-out"></div>
+</main>
+
+<footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.</footer>
+
+<script src="progress.js"></script>
+</body>
+</html>

@@ -123,10 +123,10 @@
       if (!j.ok) {
         const err = String(j.error || '').replace(/\.+$/, '');
         if (j.code === 'no_key' || /switched off/i.test(err)) {          // the Sheet has no password yet: walk them through it
-          st.innerHTML = '<span class="bad">Your Sheet doesn\'t have a password yet.</span> Follow the steps below: they show the exact line to put in your script.';
+          st.innerHTML = '<span class="bad">Your Sheet doesn\'t have a password yet.</span> In your Sheet, click the <b>ListenLab</b> menu &rarr; <b>Set the analysis password</b>. The steps are below.';
           showLine(); $('#s-setup').open = true; $('#s-setup').scrollIntoView({ behavior: 'smooth', block: 'center' });
         } else if (j.code === 'wrong_key' || /wrong password/i.test(err)) {
-          st.innerHTML = '<span class="bad">That password doesn\'t match the one in your Sheet\'s script.</span> Check the <code>READ_KEY</code> line in the script. If you changed it, remember to deploy a <b>new version</b>.';
+          st.innerHTML = '<span class="bad">That password doesn\'t match your Sheet\'s.</span> To see or change it, use the <b>ListenLab</b> menu in your Sheet &rarr; <b>Set the analysis password</b>.';
         } else if (/unknown request|invalid session/i.test(err)) {
           st.innerHTML = '<span class="bad">Your Sheet has an older copy of the script.</span> Paste in the latest <code>Code.gs</code>, add your password, and deploy a new version.';
         } else st.innerHTML = `<span class="bad">${esc(err)}.</span>`;
@@ -185,16 +185,16 @@
   }
 
   /* ================================================================== plots */
-  const PAL = ['#1769aa', '#2f8a4c', '#d08a12', '#c2412d', '#6a5acd', '#0f8b8d', '#a0522d', '#8e44ad', '#5d6b7a', '#e8890c', '#3d8fd1', '#b5651d'];
-  const SERIES = ['#1769aa', '#e8890c', '#2f8a4c', '#c2412d', '#6a5acd', '#0f8b8d', '#a0522d', '#8e44ad'];
-  const roleColour = (role, i) => (role === 'hidden_reference' ? '#1769aa' : role === 'anchor_low' ? '#c2412d' : role === 'anchor_mid' ? '#d08a12' : PAL[(i % (PAL.length - 1)) + 1]);
+  const PAL = ['#0b6e6e', '#2f8a4c', '#d08a12', '#c2412d', '#6a5acd', '#0f8b8d', '#a0522d', '#8e44ad', '#5d6b7a', '#e8890c', '#3d8fd1', '#b5651d'];
+  const SERIES = ['#0b6e6e', '#e8890c', '#2f8a4c', '#c2412d', '#6a5acd', '#0f8b8d', '#a0522d', '#8e44ad'];
+  const roleColour = (role, i) => (role === 'hidden_reference' ? '#0b6e6e' : role === 'anchor_low' ? '#c2412d' : role === 'anchor_mid' ? '#d08a12' : PAL[(i % (PAL.length - 1)) + 1]);
   /** conds: [{label, role, vals: [values for each series]}]; series: names (one series = everyone) */
   function mushraPlot(conds, title, series = ['All']) {
     const W = 860, L = 56, R = 16, T = series.length > 1 ? 52 : 34, B = 110, H = 380 + T - 34, pw = W - L - R, ph = H - T - B, n = conds.length, bw = pw / n, k = series.length;
     const Y = (v) => T + ph * (1 - v / 100);
     let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" role="img" aria-label="${esc(title)}. The numbers are in the table below the plot."><title>${esc(title)}</title>`;
     ['Excellent', 'Good', 'Fair', 'Poor', 'Bad'].forEach((lab, i) => {
-      s += `<rect x="${L}" y="${Y(100 - i * 20)}" width="${pw}" height="${ph / 5}" fill="${i % 2 ? '#eef3f8' : '#f8fafc'}"/>`;
+      s += `<rect x="${L}" y="${Y(100 - i * 20)}" width="${pw}" height="${ph / 5}" fill="${i % 2 ? '#edf2f1' : '#f8faf9'}"/>`;
       s += `<text class="tick" x="${W - R - 4}" y="${Y(90 - i * 20) + 4}" text-anchor="end" fill="#8a97a6">${lab}</text>`;
     });
     for (let v = 0; v <= 100; v += 20) s += `<line class="grid" x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dde2e8"/><text class="tick" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#5d6b7a">${v}</text>`;
@@ -231,7 +231,7 @@
       const y = T + i * rowH;
       s += `<text x="${L - 10}" y="${y + rowH / 2 + 4}" text-anchor="end" fill="#1b2430">${esc(it.label)}</text>`;
       if (it.parts) { let x0 = 0; it.parts.forEach((p) => { s += `<rect x="${X(x0)}" y="${y + 5}" width="${Math.max(0, X(x0 + p.v) - X(x0))}" height="${rowH - 10}" fill="${p.c}"/>`; x0 += p.v; }); }
-      else s += `<rect x="${X(0)}" y="${y + 5}" width="${Math.max(2, X(it.value) - X(0))}" height="${rowH - 10}" rx="3" fill="${it.colour || '#1769aa'}"/>`;
+      else s += `<rect x="${X(0)}" y="${y + 5}" width="${Math.max(2, X(it.value) - X(0))}" height="${rowH - 10}" rx="3" fill="${it.colour || '#0b6e6e'}"/>`;
       if (it.ci) s += `<line x1="${X(it.ci[0])}" x2="${X(it.ci[1])}" y1="${y + rowH / 2}" y2="${y + rowH / 2}" stroke="#1b2430" stroke-width="2"/><line x1="${X(it.ci[0])}" x2="${X(it.ci[0])}" y1="${y + 9}" y2="${y + rowH - 9}" stroke="#1b2430" stroke-width="2"/><line x1="${X(it.ci[1])}" x2="${X(it.ci[1])}" y1="${y + 9}" y2="${y + rowH - 9}" stroke="#1b2430" stroke-width="2"/>`;
       if (it.note) s += `<text x="${W - R + 8}" y="${y + rowH / 2 + 4}" fill="#1b2430" font-weight="600">${esc(it.note)}</text>`;
     });
@@ -452,7 +452,7 @@
         if (!n) return;
         const p2 = S.binom2(na, na + nb), lab = `${a} vs ${b}${g == null ? '' : ` · ${g}`}`;
         summary.push({ trial_id: p, group: g ?? '', version_1: a, version_2: b, n, prefer_1: na, prefer_2: nb, no_preference: nn, p_binomial_two_sided: p2 });
-        items.push({ label: lab, parts: [{ v: na / n, c: '#1769aa' }, { v: nn / n, c: '#c9d3de' }, { v: nb / n, c: '#2f8a4c' }], note: `p ${pfmt(p2)}` });
+        items.push({ label: lab, parts: [{ v: na / n, c: '#0b6e6e' }, { v: nn / n, c: '#c9d3de' }, { v: nb / n, c: '#2f8a4c' }], note: `p ${pfmt(p2)}` });
         if (g == null) reps.push(`For ${a} versus ${b}, ${na} of ${n} answers (${pct(na, n)}%) preferred ${a} and ${nb} (${pct(nb, n)}%) preferred ${b}${nn ? `, with ${nn} giving no preference` : ''}. ${p2 < 0.05 ? 'This preference was significant' : 'This difference was not significant'} (two-sided binomial test${nn ? ' excluding "no preference"' : ''}, ${pEq(p2)}).`);
       });
     });

@@ -25,6 +25,9 @@
     const w2 = S.wilcoxon(y.map((v, i) => v + d[i]), y);
     check(G, 'Wilcoxon signed-rank (exact)', w2.exact && near(w2.p, 0.04248046875, 1e-12), `p ${w2.p}`);
     check(G, 'Binomial test, one-sided', near(S.binomGE(9, 10), 0.0107421875, 1e-12), S.binomGE(9, 10));
+    check(G, 'Planning: ABX trials for 75%, 70%, 90% correct (R: 23, 37, 8)', [S.trialsFor(0.75), S.trialsFor(0.7), S.trialsFor(0.9)].join() === '23,37,8');
+    check(G, 'Planning: A/B listeners for 65%, 75% preference (R: 90, 30)', [S.listenersForPreference(0.65), S.listenersForPreference(0.75)].join() === '90,30');
+    check(G, 'Planning: paired listeners, power.t.test (R: 20, 73, 7, 199)', [S.pairedN(10, 15), S.pairedN(5, 15), S.pairedN(20, 15), S.pairedN(3, 15)].join() === '20,73,7,199');
     check(G, 'Binomial test, two-sided', near(S.binom2(14, 20), 0.11531829833984375, 1e-9), S.binom2(14, 20));
     check(G, '95% confidence interval (t)', near(S.ci(A), 5.515690622815851, 1e-8), S.ci(A));
     check(G, 'Chi-squared distribution', near(S.chi2sf(7.5, 2), 0.023517745856009114, 1e-12), S.chi2sf(7.5, 2));
@@ -80,7 +83,7 @@
 
     /* ---------------------------------------------------------------- the Google Sheet script */
     const GS = 'Sheet script';
-    const harness = (edit) => {
+    const harness = (edit, props = {}) => {
       let src = env.gs; for (const [a, b] of edit || []) src = src.replace(a, b);
       class Range {
         constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
@@ -93,10 +96,11 @@
         getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); } getDataRange() { return new Range(this, 1, 1, this.getLastRow(), this.getLastColumn()); } setFrozenRows() { }
       }
       const sheets = {};
-      const api = new Function('SpreadsheetApp', 'LockService', 'ContentService', 'Utilities', src + '\n;return { doPost, doGet };')(
+      const api = new Function('SpreadsheetApp', 'LockService', 'ContentService', 'Utilities', 'PropertiesService', src + '\n;return { doPost, doGet };')(
         { getActiveSpreadsheet: () => ({ getName: () => 'Test', getSheetByName: (n) => sheets[n], insertSheet: (n) => (sheets[n] = new Sheet()) }) },
         { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
-        { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => s }) }, { sleep() { } });
+        { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => s }) }, { sleep() { } },
+        { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) });
       return { post: (o) => JSON.parse(api.doPost({ postData: { contents: typeof o === 'string' ? o : JSON.stringify(o) } })), sheets };
     };
     try {
@@ -119,6 +123,8 @@
       const h3 = harness([["var READ_KEY = '';", "var READ_KEY = 'S3cret';"]]);
       h3.post({ kind: 'rows', rows: [row()], session: sess });
       const rd = h3.post({ kind: 'read', key: 'S3cret' });
+      const h4 = harness(null, { READ_KEY: 'FromMenu123', TEST_ID: 'demo-test' });
+      check(GS, 'settings from the ListenLab menu: password and test lock', h4.post({ kind: 'read', key: 'FromMenu123' }).ok && !h4.post({ kind: 'session', session: { ...sess, test_id: 'other' } }).ok && h4.post({ kind: 'ping' }).canRead === true);
       check(GS, 'READ_KEY: refuses a wrong password, reads with the right one', h3.post({ kind: 'read', key: 'nope' }).ok === false && rd.ok && rd.results.length === 1 && rd.participants.length === 1);
     } catch (e) { check(GS, 'runs', false, e.message); }
     return out;

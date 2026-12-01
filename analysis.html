@@ -11,7 +11,7 @@
 <a class="skip-link" href="#main">Skip to the analysis</a>
 <header class="topbar">
   <div class="brand">ListenLab &middot; Results analysis</div>
-  <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a></nav>
+  <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a><a href="progress.html">Progress</a></nav>
 </header>
 
 <main class="wide" id="main">
@@ -31,19 +31,24 @@
         <span class="muted">(only on your own computer)</span></label>
       <div class="actions"><button id="s-connect" class="primary">Load my results</button><button id="s-refresh" hidden>Refresh</button></div>
       <p id="s-state" class="small" role="status"></p>
-      <details id="s-setup"><summary>First time? Set up the password (2 minutes)</summary>
+      <details id="s-setup"><summary>First time? Set up the password (1 minute)</summary>
         <ol class="how small">
-          <li><b>Choose a password.</b> Type one in the Password box above, or <button class="small-btn" id="s-gen">Make a password</button>.
-            The line to copy appears here:
-            <div id="s-line-wrap" hidden><pre class="code" id="s-line"></pre><button class="small-btn" id="s-copy-line">Copy the line</button></div></li>
-          <li><b>Put it in your Sheet's script.</b> Open your results Sheet and click <b>Extensions &rarr; Apps Script</b>.
-            In the <b>YOUR SETTINGS</b> box at the top, replace the line <code>var READ_KEY = '';</code> with the line you copied, and click <b>Save</b>.
-            <span class="muted">(Can't see it? Press Ctrl+F, or Cmd+F on a Mac, and type READ_KEY.)</span></li>
-          <li><b>Deploy a new version.</b> Saving on its own isn't enough: click <b>Deploy &rarr; Manage deployments</b>, then the pencil (<b>Edit</b>),
-            set <b>Version</b> to <b>New version</b>, and click <b>Deploy</b>. The web-app URL stays the same.</li>
-          <li><b>Load your results.</b> Press <b>Load my results</b>, and tick <b>Remember on this computer</b> so you don't have to type the password again.</li>
+          <li><b>Open your results Sheet.</b></li>
+          <li><b>Click the ListenLab menu</b> (at the top, next to Help) &rarr; <b>Set the analysis password</b>.
+            <span class="muted">(No ListenLab menu? Reload the Sheet and wait a few seconds.)</span></li>
+          <li><b>Type a password</b>, or leave the box empty to have one made for you, and click <b>OK</b>. The Sheet shows your password.</li>
+          <li><b>Type it in the Password box above</b>, press <b>Load my results</b>, and tick <b>Remember on this computer</b>.</li>
         </ol>
-        <p class="muted small">Don't put this password in the Test builder or <code>config.json</code>: those are public.</p>
+        <p class="muted small">It works straight away: there's no need to deploy again. Don't put this password in the Test builder or <code>config.json</code>: those are public.</p>
+        <details id="s-old" class="small"><summary>My Sheet has no ListenLab menu (older copy of the script)</summary>
+          <ol class="how">
+            <li><b>Choose a password.</b> Type one in the Password box above, or <button class="small-btn" id="s-gen">Make a password</button>.
+              The line to copy appears here:
+              <div id="s-line-wrap" hidden><pre class="code" id="s-line"></pre><button class="small-btn" id="s-copy-line">Copy the line</button></div></li>
+            <li><b>Put it in your Sheet's script.</b> Click <b>Extensions &rarr; Apps Script</b>. Replace the line <code>var READ_KEY = '';</code> with the line you copied, and click <b>Save</b>.</li>
+            <li><b>Deploy a new version.</b> Click <b>Deploy &rarr; Manage deployments</b>, then the pencil (<b>Edit</b>), set <b>Version</b> to <b>New version</b>, and click <b>Deploy</b>.</li>
+          </ol>
+        </details>
       </details>
     </div>
     <div class="card">
@@ -109,7 +114,7 @@
 </main>
 
 <footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.4.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
+  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.5.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
 
 <script src="stats.js"></script>
 <script src="analysis.js"></script>

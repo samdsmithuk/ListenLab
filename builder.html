@@ -11,7 +11,7 @@
 <a class="skip-link" href="#main">Skip to the builder</a>
 <header class="topbar">
   <div class="brand">ListenLab &middot; Test builder</div>
-  <nav class="links small"><a href="./">The test</a><a href="analysis.html">Analysis</a><a id="guide-link" href="https://gitlab.com/" target="_blank" rel="noopener">Guide</a></nav>
+  <nav class="links small"><a href="./">The test</a><a href="analysis.html">Analysis</a><a href="progress.html">Progress</a><a id="guide-link" href="https://gitlab.com/" target="_blank" rel="noopener">Guide</a></nav>
 </header>
 
 <main class="wide" id="main">
@@ -63,6 +63,20 @@
     <div class="drop" id="drop">Drop audio files here, or <label class="link-like">choose files<input type="file" id="add-files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,.opus,.m4a" class="sr-only"></label>
       <div class="muted small">WAV (16 or 24-bit) works in every browser. Use the same sample rate for every file (48 kHz is a good choice).</div></div>
     <div id="lib"></div>
+    <details class="prep" id="prep" hidden>
+      <summary>Prepare my audio <span class="muted small">(optional: fixes sample rates, lengths and loudness, then gives you a zip to upload)</span></summary>
+      <p class="small" id="prep-why"></p>
+      <label class="check"><input type="checkbox" id="prep-sr" checked> Give every file the same sample rate:
+        <select id="prep-sr-val" aria-label="Sample rate for every file"><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option></select></label>
+      <label class="check"><input type="checkbox" id="prep-len" checked> Make the versions in each trial the same length as the first one
+        <span class="muted">(cut, with a short fade, or padded with silence)</span></label>
+      <label class="check"><input type="checkbox" id="prep-lufs"> Make every file the same loudness:
+        <select id="prep-lufs-val" aria-label="Target loudness"><option value="-23">&minus;23 LUFS (broadcast, EBU R128)</option><option value="-18">&minus;18 LUFS</option><option value="-16">&minus;16 LUFS (louder)</option></select>
+        <span class="muted">(leave this off if loudness differences are part of what you're testing)</span></label>
+      <label class="check"><input type="checkbox" id="prep-24"> Save as 24-bit WAV <span class="muted">(16-bit is fine for listening tests and half the size)</span></label>
+      <div class="actions"><button id="prep-go" class="primary">Prepare and download (.zip)</button></div>
+      <div id="prep-out" class="small" role="status"></div>
+    </details>
     <div class="actions" id="gen-actions" hidden>
       <button id="download-generated" class="primary">Download the generated files (.zip)</button>
       <span class="muted small">The builder made these files (e.g. anchors). Upload them to your <code>audio</code> folder too.</span>
@@ -147,6 +161,20 @@
       Participants are shared out between the groups in turn, and the analysis compares the groups.</p>
     <div id="groups"></div>
     <div class="actions"><button data-act="addGroup">+ Add a group</button></div>
+    <details class="prep" id="plan">
+      <summary>How many participants do I need?</summary>
+      <p class="small muted">A rough guide for your ethics form or project plan: enough to find the effect 8 times out of 10 (80% power, p &lt; 0.05).
+        Recruit 10&ndash;20% more, because some people stop early or are left out.</p>
+      <label class="field">What are you testing?
+        <select id="pl-kind">
+          <option value="abx">Can people hear a difference? (ABX or AXB)</option>
+          <option value="ab">Which version do people prefer? (A/B)</option>
+          <option value="mushra">Differences in quality ratings (MUSHRA, 0&ndash;100)</option>
+          <option value="mos">Differences in quality ratings (MOS, 1&ndash;5)</option>
+        </select></label>
+      <div class="grid2" id="pl-inputs"></div>
+      <p id="pl-out" class="plan-out" role="status"></p>
+    </details>
   </section>
 
   <!-- ============ 5. RESULTS ============ -->
@@ -195,8 +223,9 @@
 </main>
 
 <footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.4.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
+  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.5.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
 
+<script src="stats.js"></script>
 <script src="builder.js"></script>
 </body>
 </html>

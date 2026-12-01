@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0 (2026-12-01)
+
+- **A ready-made results Sheet:** make a copy, deploy, done. No code to paste.
+- **ListenLab menu in the Sheet:** set the analysis password, or lock the Sheet to one test, from a menu. Settings work straight away,
+  with no new deployment. The old `READ_KEY` / `TEST_ID` lines still work.
+- **Prepare my audio** in the builder: one sample rate, the same length within each trial, optional loudness matching (BS.1770), 16 or
+  24-bit WAV, as a zip ready to upload. Renamed files are followed in the test.
+- **Progress page** (`progress.html`): started, finished, taking it now, stopped early and where, typical time, test groups, and the last
+  14 days, read live from the Sheet with the analysis password.
+- **How many participants do I need?** in the builder, for ABX/AXB, A/B, MUSHRA and MOS (exact binomial and paired t power, checked against R).
+- **A new look:** a studio-style player with an LCD readout and status LEDs, fader-style sliders, and a deep teal accent. Light mode only.
+  Contrast, focus outlines and screen-reader labels are unchanged or improved, and no state is shown by colour alone.
+
 ## 1.4.0 (2026-12-01)
 
 - **Loop with the keyboard:** **Loop from here** and **Loop to here** buttons, or the `[` and `]` keys. Loops are read out by screen readers.

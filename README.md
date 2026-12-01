@@ -14,8 +14,8 @@ Free to use under the [MIT licence](LICENSE). If you use it in your work, please
 | **AXB** | hear A, X, B in turn, and say which X matches | like ABX, with a fixed order |
 | **MOS** (ITU-T P.800) | rate one clip at a time, from Bad to Excellent | speech, TTS and codec quality |
 
-You get three web pages: **the test** your participants take, the **Test builder** where you set it up with forms,
-and an **analysis** page with plots, statistics and report text.
+You get four web pages: **the test** your participants take, the **Test builder** where you set it up with forms,
+a **progress** page to watch it while you recruit, and an **analysis** page with plots, statistics and report text.
 
 ---
 
@@ -35,7 +35,7 @@ and an **analysis** page with plots, statistics and report text.
 | Step | Time |
 |---|---|
 | 1. Make your own copy | 5 minutes |
-| 2. Connect a Google Sheet | 5 minutes |
+| 2. Connect a Google Sheet | 3 minutes |
 | 3. Upload your audio | 5 minutes |
 | 4. Build your test | 15–30 minutes |
 | 5. Try it, then share it | 10 minutes |
@@ -61,22 +61,20 @@ From now on, every change you commit rebuilds the site by itself, in a minute or
 
 ## Step 2: Connect a Google Sheet
 
-Your results will go into this Sheet.
+Your results will go into this Sheet. It comes with everything set up: you don't need to touch any code.
 
-1. **Make a Sheet:** go to [sheets.google.com](https://sheets.google.com) and click **Blank spreadsheet**. Name it, e.g. "Listening test results".
-2. **Open the script editor:** in the Sheet, click **Extensions → Apps Script**.
-3. **Name the script:** click **Untitled project** (top left), type `ListenLab results`, and click **Rename**.
-4. **Paste the script:** delete everything in the editor, paste in the whole of [`apps-script/Code.gs`](apps-script/Code.gs) from this project,
-   and click **Save** (the disk icon).
-5. **Deploy it:** click **Deploy → New deployment**. Click the cog next to **Select type** and choose **Web app**. Set **Execute as** to **Me**
+1. **Copy the results Sheet:** sign in to Google, open the [ListenLab results Sheet](SHEET_COPY_URL), and click **Make a copy**.
+2. **Open the script:** in your copy, click **Extensions → Apps Script**.
+3. **Deploy it:** click **Deploy → New deployment**. Click the cog next to **Select type** and choose **Web app**. Set **Execute as** to **Me**
    and **Who has access** to **Anyone**, then click **Deploy**.
-6. **Give permission:** click **Authorise access** and choose your Google account.
-   - Google then says **"Google hasn't verified this app"**. This is normal for a script you added yourself: the developer it names is you.
+4. **Give permission:** click **Authorise access** and choose your Google account.
+   - Google then says **"Google hasn't verified this app"**. This is normal for a script in your own Sheet: the developer it names is you.
    - Click **Advanced**, then **Go to ListenLab results (unsafe)**, then **Allow**.
    - The script can only see and edit this one Sheet.
-7. **Copy the Web app URL** (it ends in `/exec`) and keep it handy. You'll paste it into the Test builder in step 4.
+5. **Copy the Web app URL** (it ends in `/exec`) and keep it handy. You'll paste it into the Test builder in step 4.
 
 If your organisation's Google account won't let you choose **Anyone**, use a personal Gmail account instead.
+Prefer to set it up by hand? Make a blank Sheet, open **Extensions → Apps Script**, paste in [`apps-script/Code.gs`](apps-script/Code.gs), save, and carry on from 3.
 
 ## Step 3: Upload your audio
 
@@ -87,6 +85,9 @@ Use **WAV files**, all at the **same sample rate** (48 kHz is a good choice), wi
 Name them `<clip>_<version>.wav`, with `ref` for each clip's reference, e.g. `piano_ref.wav`, `piano_codecA.wav`, `drums_ref.wav`,
 `drums_codecA.wav`. The builder can then make all your trials for you. More tips: [Preparing your audio](#preparing-your-audio).
 
+Not sure your files match? Add them to the builder first (step 4.3) and use **Prepare my audio**: it fixes sample rates, lengths and
+loudness, and gives you a zip of files to upload here.
+
 You can delete the `demo_…` files once your own test is working.
 
 ## Step 4: Build your test
@@ -95,7 +96,7 @@ You can delete the `demo_…` files once your own test is working.
 2. **Pick a template** at the top: *Compare quality* (MUSHRA), *Can people hear a difference?* (ABX), *Which do people prefer?* (A/B)
    or *Rate speech or audio quality* (MOS).
 3. **Add your audio files:** drag the same files onto **1. Audio files**. The builder checks them and warns you about anything odd.
-   Nothing is uploaded.
+   Nothing is uploaded. If it finds different sample rates or lengths, open **Prepare my audio** and press **Prepare and download**.
 4. **Fill in the details:** your name and email, then the consent text (to match your ethics approval) and the questions.
 5. **Make the trials:** in **4. The listening parts**, click **Fill in from file names**. For MUSHRA, then click **Make ITU anchors for every trial**,
    and press **Download the generated files** to get the anchor files. Upload them to the `audio` folder too (step 3).
@@ -120,11 +121,14 @@ you preview. More detail on each test type: [Building your test: more detail](#b
 Recruiting through Prolific or SONA? See [Recruiting through Prolific or SONA](#recruiting-through-prolific-or-sona).
 Once real participants have started, don't change the test.
 
+**Watch how it's going:** add `progress.html` to your test's address. It shows how many people have started and finished, how long it takes,
+and where people stop. It uses the same password as the analysis page (step 6).
+
 ## Step 6: See your results
 
 1. **Open the analysis page:** add `analysis.html` to your test's address. (Press **Try it with the example data** to see what you'll get.)
 2. **Load your results**, either:
-   - **straight from your Sheet:** this needs a password, set up once (2 minutes): see [Reading results from your Sheet](#reading-results-from-your-sheet); or
+   - **straight from your Sheet:** this needs a password, set up once (1 minute): see [Reading results from your Sheet](#reading-results-from-your-sheet); or
    - **from a CSV file:** in the Sheet, open the **Results** tab, choose **File → Download → Comma-separated values (.csv)**, and drop the file onto the page.
 3. **Read it through:** for each part you get plots, tables, statistics and a paragraph of report text you can copy and edit.
 
@@ -158,6 +162,9 @@ Where this guide says…
 - **Sample rate and length:** use one sample rate for everything, and make every version of a clip the same length.
 - **Length:** 5–15 s is typical for MUSHRA, 4–10 s for MOS. Participants can loop any part.
 - **Level:** leave some headroom (peaks at about −1 dBFS or lower).
+- **Prepare my audio** (in the builder, under **1. Audio files**) does the fiddly part for you: it converts every file to one sample rate,
+  makes the versions in each trial the same length (cutting with a short fade, or padding with silence), can match loudness, and saves WAV
+  files in a zip. If a file wasn't WAV, the builder also updates the test to use the new name.
 - **Names:** no spaces. Names are case-sensitive on the web, so `Piano_Ref.wav` and `piano_ref.wav` are different files.
 
 ## Building your test: more detail
@@ -184,19 +191,19 @@ Where this guide says…
 
 ## Reading results from your Sheet
 
-The analysis page can read your results straight from the Sheet, always up to date. Your Sheet's web address is visible inside the public test,
-so this needs a password that only you know. Set it up once:
+The analysis and progress pages can read your results straight from the Sheet, always up to date. Your Sheet's web address is visible inside
+the public test, so this needs a password that only you know. Set it up once:
 
-1. **Choose a password:** on the analysis page, open **First time? Set up the password**. Type a password (letters and numbers),
-   or press **Make a password**. The page shows the exact line to copy, e.g. `var READ_KEY = 'tR7qW2mKx9';`.
-2. **Put it in your Sheet's script:** in your Sheet, click **Extensions → Apps Script**. In the **YOUR SETTINGS** box at the top, replace
-   the line `var READ_KEY = '';` with the line you copied, and click **Save**. (Can't see it? Press **Ctrl+F**, or **Cmd+F** on a Mac, and type `READ_KEY`.)
-3. **Deploy a new version:** saving on its own isn't enough. Click **Deploy → Manage deployments**, then the pencil (**Edit**),
-   set **Version** to **New version**, and click **Deploy**.
-4. **Load your results:** on the analysis page, press **Load my results**, and tick **Remember on this computer** (your own computer only).
-   After that, **Refresh** brings in new results whenever you like.
+1. **Open your results Sheet.**
+2. **Use the ListenLab menu:** click **ListenLab** (at the top, next to **Help**) → **Set the analysis password**.
+   (No ListenLab menu? Reload the Sheet and wait a few seconds.)
+3. **Choose a password:** type one (letters and numbers), or leave the box empty to have one made for you, and click **OK**.
+   The Sheet shows your password. It works straight away.
+4. **Load your results:** on the analysis page, type the password, press **Load my results**, and tick **Remember on this computer**
+   (your own computer only). After that, **Refresh** brings in new results whenever you like.
 
-Never put this password in the Test builder or `config.json`: those are public.
+Never put this password in the Test builder or `config.json`: those are public. A Sheet set up before version 1.5 has no menu: use the
+`READ_KEY` line at the top of its script instead (the analysis page shows how), or paste in the latest `Code.gs` and deploy a new version.
 
 ## What the analysis gives you
 
@@ -241,13 +248,10 @@ they emailed you. Mention in your information text that people can do this.
 
 ## Optional Sheet settings
 
-The script has a **YOUR SETTINGS** box at the top with two lines:
+Both are in the **ListenLab** menu in your Sheet, and work straight away:
 
-- `READ_KEY`: the password for reading your results (see [Reading results from your Sheet](#reading-results-from-your-sheet)).
-- `TEST_ID`: set it to your Test ID (step 2 of the builder), e.g. `var TEST_ID = 'my-listening-test';`, so the Sheet only accepts results
-  from that test.
-
-After changing either line, click **Save**, then **Deploy → Manage deployments → the pencil (Edit) → Version: New version → Deploy**.
+- **Set the analysis password:** for reading your results (see [Reading results from your Sheet](#reading-results-from-your-sheet)).
+- **Only accept one test:** type your Test ID (step 2 of the builder), so the Sheet only accepts results from that test.
 
 ## Good practice
 
@@ -255,6 +259,8 @@ After changing either line, click **Save**, then **Deploy → Manage deployments
   is typical. Add a short practice part (tick **This is a practice part**) so people learn the interface.
 - **Loudness:** people prefer louder versions. Unless loudness is what you're testing, tick **Match loudness** in each part.
 - **ABX and AXB:** with 10 repeats, a listener needs 9 or more correct for p < 0.05. Use more repeats for small differences.
+- **How many participants?** In the builder, open **How many participants do I need?** under the parts. It gives a rough number for your
+  ethics form or project plan (80% power, p < 0.05). Recruit 10–20% more, because some people stop early or are left out.
 - **MOS:** keep clips short, include a reference and a clearly degraded condition, and keep the random order.
 - **Headphones:** the headphone check (Woods et al., 2017) catches most people listening on loudspeakers. Decide in advance whether you'll
   leave out those who fail it.
@@ -288,7 +294,8 @@ If you have participants who use a screen reader, try the test with one yourself
 | My changes don't show up | Wait for the pipeline to finish, then reload with **Ctrl+F5** (**Cmd+Shift+R** on a Mac). |
 | No rows in the Sheet | Press **Test the connection** in the builder. Check **Who has access** is **Anyone**. If you changed the script, deploy a new version. |
 | "No answer after 30 seconds" | The URL must end in `/exec` (copy it from **Deploy → Manage deployments**). **Who has access** must be **Anyone**. An ad blocker or a work or university network may block Google scripts: try another browser, or mobile data. |
-| "Your Sheet doesn't have a password yet" | See [Reading results from your Sheet](#reading-results-from-your-sheet). |
+| "Your Sheet doesn't have a password yet" | In your Sheet: **ListenLab** menu → **Set the analysis password**. |
+| No **ListenLab** menu in the Sheet | Reload the Sheet and wait a few seconds. Sheets made before 1.5 don't have it: see [Reading results from your Sheet](#reading-results-from-your-sheet). |
 | No sound on an iPhone | Open the link in Safari rather than in an app's built-in browser. |
 
 ## Automated checks
@@ -329,6 +336,7 @@ config.json                                    your test's settings (made with t
 audio/                                         your audio files
 builder.html, builder.js, builder.css          the Test builder
 analysis.html, analysis.js, stats.js           the analysis page
+progress.html, progress.js                     the progress page
 apps-script/Code.gs                            the script for your Google Sheet (step 2)
 tests/                                         the automated checks (open tests/index.html on your site)
 examples/example-results.csv                   made-up results for trying the analysis
@@ -341,8 +349,6 @@ LICENSE, CITATION.cff, CHANGELOG.md            licence, citation details, what c
 
 - Forks keep a link to this project. When the template is updated, people can click **Update fork** on their project page. Most people only
   change `config.json` and the `audio` folder, so updates apply cleanly.
-- To make step 2 shorter, set up one Google Sheet with the script already pasted in and share it as a link ending in `/copy`
-  (e.g. `https://docs.google.com/spreadsheets/d/<id>/copy`). Each person then only does the Deploy part.
 
 ## How to cite
 
@@ -351,7 +357,7 @@ If you use ListenLab for a project, dissertation, paper or report, please cite i
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.4.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.5.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -360,7 +366,7 @@ If you use ListenLab for a project, dissertation, paper or report, please cite i
   author    = {Smith, Samuel},
   title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
-  version   = {1.4.0},
+  version   = {1.5.0},
   publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }
