@@ -9,6 +9,8 @@
  *   rows    → the "Results" tab: one row per rating or answer
  *   session → the "Participants" tab: one row per participant (updated as they go)
  * New columns are added automatically, so you never have to set up headers.
+ *
+ * The analysis page can also read the results back, but only with the password in READ_KEY below.
  */
 
 var RESULTS = 'Results';
@@ -17,6 +19,11 @@ var PARTICIPANTS = 'Participants';
 // Optional: put your Test ID here (from the Test builder, step 2) so this Sheet only accepts
 // results from that test, e.g.  var TEST_ID = 'my-listening-test';
 var TEST_ID = '';
+
+// Optional: a password that lets the analysis page read your results straight from this Sheet.
+// The analysis page makes one for you ("Connect to your Google Sheet"). Leave it empty to switch reading off.
+// Never put this password in the Test builder or config.json: those are public.
+var READ_KEY = '';
 
 // Safety limits. Anyone can find the web-app URL in a public test, so the script only accepts
 // data that looks like listening-test results, and never more than this in one request.
@@ -27,7 +34,8 @@ function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName(), testId: TEST_ID || null });
+    if (data.kind === 'ping') return json({ ok: true, sheet: ss.getName(), testId: TEST_ID || null, canRead: !!READ_KEY });
+    if (data.kind === 'read') return readAll(ss, data.key);
     var rows = check(data);
     lock.waitLock(30000);   // several participants may finish at the same moment
     if (rows.length) appendRows(tab(ss, RESULTS), rows);
@@ -38,6 +46,23 @@ function doPost(e) {
   } finally {
     try { lock.releaseLock(); } catch (e) { }
   }
+}
+
+/** Send both tabs back to the analysis page, if the password matches. */
+function readAll(ss, key) {
+  if (!READ_KEY) return json({ ok: false, error: 'Reading is switched off. Set READ_KEY near the top of the script, then deploy a new version.' });
+  if (String(key || '') !== READ_KEY) { Utilities.sleep(1500); return json({ ok: false, error: 'Wrong password' }); }
+  return json({ ok: true, sheet: ss.getName(), results: readTab(ss.getSheetByName(RESULTS)), participants: readTab(ss.getSheetByName(PARTICIPANTS)) });
+}
+
+function readTab(sh) {
+  if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getDataRange().getValues(), head = v.shift().map(String);
+  return v.map(function (r) {
+    var o = {};
+    head.forEach(function (h, j) { if (h && r[j] !== '') o[h] = r[j] instanceof Date ? r[j].toISOString() : r[j]; });
+    return o;
+  });
 }
 
 /** Reject anything that isn't results from this kind of test. Returns the cleaned rows. */

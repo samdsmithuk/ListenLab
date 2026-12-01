@@ -1,4 +1,5 @@
-/* Results analysis for the listening test: reads the results CSVs, shows plots and statistics. */
+/* ListenLab results analysis: reads results from the Google Sheet or CSV files, shows plots, statistics,
+   listener checks and report text, and writes an R script that repeats the analysis. */
 (() => {
   'use strict';
   const $ = (s, el = document) => el.querySelector(s);
@@ -77,6 +78,25 @@
     return { n, W: Wp, z, p: 2 * (1 - S.ncdf(Math.abs(z))), exact: false };
   };
   S.holm = (ps) => { const o = ps.map((p, i) => [p, i]).sort((a, b) => a[0] - b[0]), m = ps.length, out = new Array(m); let run = 0; o.forEach(([p, i], j) => { run = Math.max(run, Math.min(1, (m - j) * p)); out[i] = run; }); return out; };
+  S.pearson = (x, y) => { const mx = S.mean(x), my = S.mean(y); let a = 0, b = 0, c = 0; for (let i = 0; i < x.length; i++) { const dx = x[i] - mx, dy = y[i] - my; a += dx * dy; b += dx * dx; c += dy * dy; } return b && c ? a / Math.sqrt(b * c) : NaN; };
+  S.spearman = (x, y) => {   // rank correlation, two-sided p from the t approximation
+    const n = x.length; if (n < 3) return { rho: NaN, p: NaN, n };
+    const rho = S.pearson(S.rank(x)[0], S.rank(y)[0]);
+    if (Math.abs(rho) >= 1) return { rho, p: 0, n };
+    const t = rho * Math.sqrt((n - 2) / (1 - rho * rho));
+    return { rho, p: 2 * (1 - S.tcdf(Math.abs(t), n - 2)), n };
+  };
+  S.kruskal = (groups) => {   // Kruskal-Wallis H with tie correction
+    const all = groups.flat(), N = all.length, k = groups.length;
+    if (k < 2 || groups.some((g) => !g.length)) return { H: NaN, df: k - 1, p: NaN };
+    const [r, ties] = S.rank(all); let o = 0, sum = 0;
+    groups.forEach((g) => { let R = 0; for (let i = 0; i < g.length; i++) R += r[o + i]; o += g.length; sum += R * R / g.length; });
+    let H = 12 / (N * (N + 1)) * sum - 3 * (N + 1);
+    const corr = 1 - ties.reduce((s, t) => s + (t ** 3 - t), 0) / (N ** 3 - N); if (corr > 0) H /= corr;
+    return { H, df: k - 1, p: S.chi2sf(H, k - 1) };
+  };
+  S.betainv = (p, a, b) => { let lo = 0, hi = 1; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (S.betai(a, b, m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  S.clopper = (k, n) => [k === 0 ? 0 : S.betainv(0.025, k, n - k + 1), k === n ? 1 : S.betainv(0.975, k + 1, n - k)];   // exact 95% CI
   window.LT_STATS = S;   // handy for checking in the console
 
   /* ================================================================== CSV */
@@ -101,39 +121,147 @@
   }
   function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 
-  /* ================================================================== loading */
-  let ALL = [];
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { } },
+  };
+  // a minimal ZIP writer (no compression), for the R script download
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u) => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) {   // files: [[name, text]]
+    const parts = [], central = []; let off = 0;
+    for (const [fname, text] of files) {
+      const data = new TextEncoder().encode(text), name = new TextEncoder().encode(fname), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      parts.push(h.buffer, name, data);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(c.buffer, name); off += 30 + name.length + data.length;
+    }
+    const csize = central.reduce((a, p) => a + p.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
+  }
+
+  /* ================================================================== data sources */
+  const src = { sheet: null, csv: [] };   // the Sheet (if connected) and any CSV files
+  let ALL = [], PARTS = {};
   const rowKey = (r) => [r.session_id, r.block_id, r.trial_id, r.presentation, r.repeat, r.condition_id].join('|');
-  async function load(files) {
-    const seen = new Set(ALL.map(rowKey)); let added = 0, dup = 0, bad = [];
+  function rebuild() {
+    ALL = []; PARTS = {}; const seen = new Set(); let dup = 0;
+    const addRows = (rows) => rows.forEach((r) => { const k = rowKey(r); if (seen.has(k)) dup++; else { seen.add(k); ALL.push(r); } });
+    const addParts = (ps) => ps.forEach((p) => { if (p.session_id) PARTS[p.session_id] = Object.assign(PARTS[p.session_id] || {}, p); });
+    if (src.sheet) { addRows(src.sheet.results); addParts(src.sheet.participants); }
+    src.csv.forEach((f) => (f.kind === 'results' ? addRows(f.rows) : addParts(f.rows)));
+    return dup;
+  }
+  function refresh(extra = '') {
+    const dup = rebuild(), nP = new Set(ALL.map((r) => r.session_id)).size, from = [];
+    if (src.sheet) from.push(`your Sheet "${esc(src.sheet.name)}"`);
+    if (src.csv.length) from.push(`${src.csv.length} CSV file${src.csv.length > 1 ? 's' : ''}`);
+    $('#load-msg').innerHTML = (ALL.length ? `<b>${ALL.length}</b> rows from <b>${nP}</b> participant${nP === 1 ? '' : 's'}, from ${from.join(' and ')}.` +
+      (dup ? ` ${dup} rows that appeared twice are counted once.` : '') : '') + (extra ? ' ' + extra : '');
+    $('#clear').hidden = !src.sheet && !src.csv.length;
+    ['#options', '#method', '#downloads'].forEach((s) => { $(s).hidden = !ALL.length; });
+    groupOptions(); analyse();
+  }
+  async function loadFiles(files) {
+    const bad = [];
     for (const f of files) {
       try {
         const rows = parseCSV(await f.text());
-        if (!rows.length || !('block_type' in rows[0])) { bad.push(f.name); continue; }
-        rows.forEach((r) => { const k = rowKey(r); if (seen.has(k)) dup++; else { seen.add(k); ALL.push(r); added++; } });
+        const kind = rows.length && 'block_type' in rows[0] ? 'results' : rows.length && 'session_id' in rows[0] ? 'participants' : null;
+        if (!kind) { bad.push(f.name); continue; }
+        src.csv = src.csv.filter((x) => x.name !== f.name); src.csv.push({ name: f.name, kind, rows });
       } catch (e) { bad.push(f.name); }
     }
-    $('#load-msg').innerHTML = `Loaded ${added} rows${dup ? `, skipped ${dup} duplicates` : ''} (${ALL.length} in total, from ${new Set(ALL.map((r) => r.session_id)).size} participants).` +
-      (bad.length ? ` <span class="bad">Not a results file: ${esc(bad.join(', '))}. Make sure you downloaded the <b>Results</b> tab.</span>` : '');
-    $('#options').hidden = !ALL.length; $('#method').hidden = !ALL.length;
-    analyse();
+    refresh(bad.length ? `<span class="bad">Not a ListenLab results file: ${esc(bad.join(', '))}.</span>` : '');
   }
   $('#example').addEventListener('click', async () => {
-    try { const r = await fetch('examples/example-results.csv'); if (!r.ok) throw 0; load([new File([await r.blob()], 'example-results.csv')]); }
+    try { const r = await fetch('examples/example-results.csv'); if (!r.ok) throw 0; loadFiles([new File([await r.blob()], 'example-results.csv')]); }
     catch (e) { $('#load-msg').textContent = 'The example file could not be loaded.'; }
   });
-  $('#files').addEventListener('change', (e) => { load(e.target.files); e.target.value = ''; });
+  $('#files').addEventListener('change', (e) => { loadFiles(e.target.files); e.target.value = ''; });
   const drop = $('#drop');
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); load(e.dataTransfer.files); });
-  document.querySelectorAll('#options input').forEach((i) => i.addEventListener('change', analyse));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); loadFiles(e.dataTransfer.files); });
+  $('#clear').addEventListener('click', () => { src.sheet = null; src.csv = []; $('#s-state').textContent = ''; $('#s-refresh').hidden = true; refresh(); });
+  document.querySelectorAll('#options input, #options select').forEach((i) => i.addEventListener('change', analyse));
+
+  /* ------------------------------------------------------------------ the Google Sheet */
+  const SHEET_KEY = 'listenlab-analysis-sheet';
+  (async () => {
+    const saved = store.get(SHEET_KEY);
+    if (saved) { $('#s-url').value = saved.url || ''; $('#s-key').value = saved.key || ''; $('#s-remember').checked = true; return; }
+    try {
+      const r = await fetch('config.json', { cache: 'no-store' }), c = await r.json();
+      if (c.results && c.results.endpoint) { $('#s-url').value = c.results.endpoint; $('#s-url-note').textContent = '(found in this test\'s settings)'; }
+    } catch (e) { }
+  })();
+  async function connect() {
+    const url = $('#s-url').value.trim(), key = $('#s-key').value.trim(), st = $('#s-state');
+    if (!url || !key) { st.innerHTML = '<span class="bad">Enter the web-app URL and your password.</span>'; return; }
+    st.textContent = 'Connecting…';
+    try {
+      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'read', key }) }), j = await r.json();
+      if (!j.ok) {
+        st.innerHTML = `<span class="bad">${esc(j.error)}.</span>` + (/unknown request|invalid session/i.test(j.error)
+          ? ' <span class="muted">Your Sheet has an older copy of the script. Paste in the latest <code>Code.gs</code>, add your password, and deploy a new version.</span>' : '');
+        return;
+      }
+      src.sheet = { name: j.sheet || 'Sheet', results: j.results || [], participants: j.participants || [] };
+      if ($('#s-remember').checked) store.set(SHEET_KEY, { url, key }); else store.del(SHEET_KEY);
+      st.innerHTML = `<span class="ok-txt">&#10003; Read ${src.sheet.results.length} rows and ${src.sheet.participants.length} participants at ${new Date().toLocaleTimeString()}.</span>`;
+      $('#s-refresh').hidden = false; $('#s-setup').open = false;
+      refresh();
+    } catch (e) {
+      st.innerHTML = '<span class="bad">No answer from the Sheet.</span> <span class="muted">Check the URL (it ends in <code>/exec</code>), and that you deployed a <b>new version</b> of the script after adding the password.</span>';
+    }
+  }
+  $('#s-connect').addEventListener('click', connect);
+  $('#s-refresh').addEventListener('click', connect);
+  $('#s-remember').addEventListener('change', () => { if (!$('#s-remember').checked) store.del(SHEET_KEY); });
+  $('#s-gen').addEventListener('click', () => {
+    const A = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(24); crypto.getRandomValues(r);
+    const k = Array.from(r, (x) => A[x % A.length]).join('');
+    $('#s-key').value = k; $('#s-line').textContent = `var READ_KEY = '${k}';`; $('#s-line-wrap').hidden = false;
+  });
+  $('#s-copy-line').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#s-line').textContent); $('#s-copy-line').textContent = 'Copied'; } catch (e) { } });
+
+  /* ================================================================== groups */
+  const PCOLS = (k) => k.startsWith('q_') || k === 'headphone_pass' || k === 'participant_id';
+  function enriched(rows) {   // add each participant's answers (Participants tab) to their rows
+    return rows.map((r) => {
+      const p = PARTS[r.session_id]; if (!p) return r;
+      const o = { ...r }; for (const k in p) if (PCOLS(k) && (o[k] === undefined || o[k] === '')) o[k] = p[k];
+      return o;
+    });
+  }
+  const colName = (k) => (k === 'headphone_pass' ? 'Headphone check' : k.startsWith('q_post_') ? `${k.slice(7)} (after the test)` : k.slice(2));
+  let GROUP = '';
+  const groupOf = (r) => {
+    const v = r[GROUP];
+    if (GROUP === 'headphone_pass') return String(v) === '1' ? 'Passed' : String(v) === '0' ? 'Failed' : 'Not checked';
+    return v === '' || v == null ? 'No answer' : String(v);
+  };
+  function groupOptions() {
+    const rows = enriched(ALL), per = {};
+    rows.forEach((r) => { Object.keys(r).forEach((k) => { if (k === 'participant_id' || !PCOLS(k)) return; (per[k] = per[k] || new Map()).set(r.session_id, r[k]); }); });
+    const ok = Object.keys(per).filter((k) => { const v = new Set([...per[k].values()].filter((x) => x !== '' && x != null).map(String)); return v.size >= 2 && v.size <= 8; });
+    const sel = $('#o-group'), keep = sel.value;
+    sel.innerHTML = '<option value="">Everyone together</option>' + ok.map((k) => `<option value="${esc(k)}">${esc(colName(k))}</option>`).join('');
+    sel.value = ok.includes(keep) ? keep : '';
+    $('#group-row').hidden = !ok.length;
+  }
 
   /* ================================================================== plots */
   const PAL = ['#1769aa', '#2f8a4c', '#d08a12', '#c2412d', '#6a5acd', '#0f8b8d', '#a0522d', '#8e44ad', '#5d6b7a', '#e8890c', '#3d8fd1', '#b5651d'];
+  const SERIES = ['#1769aa', '#e8890c', '#2f8a4c', '#c2412d', '#6a5acd', '#0f8b8d', '#a0522d', '#8e44ad'];
   const roleColour = (role, i) => (role === 'hidden_reference' ? '#1769aa' : role === 'anchor_low' ? '#c2412d' : role === 'anchor_mid' ? '#d08a12' : PAL[(i % (PAL.length - 1)) + 1]);
-  function mushraPlot(groups, title) {
-    const W = 860, L = 56, R = 16, T = 34, B = 110, H = 380, pw = W - L - R, ph = H - T - B, n = groups.length, bw = pw / n;
+  /** conds: [{label, role, vals: [values for each series]}]; series: names (one series = everyone) */
+  function mushraPlot(conds, title, series = ['All']) {
+    const W = 860, L = 56, R = 16, T = series.length > 1 ? 52 : 34, B = 110, H = 380 + T - 34, pw = W - L - R, ph = H - T - B, n = conds.length, bw = pw / n, k = series.length;
     const Y = (v) => T + ph * (1 - v / 100);
     let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"><title>${esc(title)}</title>`;
     ['Excellent', 'Good', 'Fair', 'Poor', 'Bad'].forEach((lab, i) => {
@@ -142,25 +270,30 @@
     });
     for (let v = 0; v <= 100; v += 20) s += `<line class="grid" x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dde2e8"/><text class="tick" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#5d6b7a">${v}</text>`;
     s += `<text x="16" y="${T + ph / 2}" transform="rotate(-90 16 ${T + ph / 2})" text-anchor="middle" fill="#1b2430">Rating</text>`;
-    groups.forEach((g, i) => {
-      const cx = L + bw * (i + 0.5), c = roleColour(g.role, i), v = g.values;
-      if (!v.length) return;
-      const q1 = S.quantile(v, 0.25), md = S.quantile(v, 0.5), q3 = S.quantile(v, 0.75), iqr = q3 - q1;
-      const lo = Math.min(...v.filter((x) => x >= q1 - 1.5 * iqr)), hi = Math.max(...v.filter((x) => x <= q3 + 1.5 * iqr)), w = Math.min(46, bw * 0.42);
-      s += `<line x1="${cx - w * 0.6}" x2="${cx - w * 0.6}" y1="${Y(hi)}" y2="${Y(lo)}" stroke="${c}" stroke-width="1.5"/>`;
-      s += `<rect x="${cx - w * 1.1}" y="${Y(q3)}" width="${w}" height="${Math.max(1, Y(q1) - Y(q3))}" fill="${c}" fill-opacity=".18" stroke="${c}" stroke-width="1.5"/>`;
-      s += `<line x1="${cx - w * 1.1}" x2="${cx - w * 0.1}" y1="${Y(md)}" y2="${Y(md)}" stroke="${c}" stroke-width="2.5"/>`;
-      v.filter((x) => x < lo || x > hi).forEach((x) => { s += `<circle cx="${cx - w * 0.6}" cy="${Y(x)}" r="2.5" fill="none" stroke="${c}"/>`; });
-      const m = S.mean(v), ci = S.ci(v);
-      if (!isNaN(ci)) s += `<line x1="${cx + w * 0.55}" x2="${cx + w * 0.55}" y1="${Y(Math.min(100, m + ci))}" y2="${Y(Math.max(0, m - ci))}" stroke="#1b2430" stroke-width="2"/>`;
-      s += `<circle cx="${cx + w * 0.55}" cy="${Y(m)}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
-      const lab = g.label.length > 22 ? g.label.slice(0, 21) + '…' : g.label;
+    conds.forEach((g, i) => {
+      const slot = bw * 0.84 / k;
+      g.vals.forEach((v, j) => {
+        if (!v.length) return;
+        const c = k > 1 ? SERIES[j % SERIES.length] : roleColour(g.role, i), cx = L + bw * i + bw * 0.08 + slot * (j + 0.5);
+        const w = Math.min(k > 1 ? 18 : 46, slot * 0.42);
+        const q1 = S.quantile(v, 0.25), md = S.quantile(v, 0.5), q3 = S.quantile(v, 0.75), iqr = q3 - q1;
+        const lo = Math.min(...v.filter((x) => x >= q1 - 1.5 * iqr)), hi = Math.max(...v.filter((x) => x <= q3 + 1.5 * iqr));
+        s += `<line x1="${cx - w * 0.6}" x2="${cx - w * 0.6}" y1="${Y(hi)}" y2="${Y(lo)}" stroke="${c}" stroke-width="1.5"/>`;
+        s += `<rect x="${cx - w * 1.1}" y="${Y(q3)}" width="${w}" height="${Math.max(1, Y(q1) - Y(q3))}" fill="${c}" fill-opacity=".18" stroke="${c}" stroke-width="1.5"/>`;
+        s += `<line x1="${cx - w * 1.1}" x2="${cx - w * 0.1}" y1="${Y(md)}" y2="${Y(md)}" stroke="${c}" stroke-width="2.5"/>`;
+        v.filter((x) => x < lo || x > hi).forEach((x) => { s += `<circle cx="${cx - w * 0.6}" cy="${Y(x)}" r="2.5" fill="none" stroke="${c}"/>`; });
+        const m = S.mean(v), ci = S.ci(v);
+        if (!isNaN(ci) && v.length >= 3) s += `<line x1="${cx + w * 0.55}" x2="${cx + w * 0.55}" y1="${Y(Math.min(100, m + ci))}" y2="${Y(Math.max(0, m - ci))}" stroke="#1b2430" stroke-width="2"/>`;
+        s += `<circle cx="${cx + w * 0.55}" cy="${Y(m)}" r="${k > 1 ? 4 : 5}" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+      });
+      const cx = L + bw * (i + 0.5), lab = g.label.length > 22 ? g.label.slice(0, 21) + '…' : g.label;
       s += `<text x="${cx}" y="${T + ph + 14}" text-anchor="end" transform="rotate(-35 ${cx} ${T + ph + 14})" fill="#1b2430">${esc(lab)}</text>`;
     });
-    s += `<text x="${L}" y="20" fill="#1b2430" font-weight="600">${esc(title)}</text><text x="${L + pw}" y="20" text-anchor="end" fill="#5d6b7a" font-size="11">box: median and quartiles · dot and bar: mean and 95% CI</text></svg>`;
-    return s;
+    s += `<text x="${L}" y="20" fill="#1b2430" font-weight="600">${esc(title)}</text><text x="${L + pw}" y="20" text-anchor="end" fill="#5d6b7a" font-size="11">box: median and quartiles · dot and bar: mean and 95% CI (n ≥ 3)</text>`;
+    if (k > 1) { let x = L; series.forEach((nm, j) => { s += `<rect x="${x}" y="31" width="12" height="12" rx="2" fill="${SERIES[j % SERIES.length]}"/><text x="${x + 17}" y="41" fill="#1b2430" font-size="12">${esc(nm)}</text>`; x += 30 + nm.length * 7; }); }
+    return s + '</svg>';
   }
-  function barPlot(items, title, opts = {}) {   // items: [{label, value (0..1), colour, note}]
+  function barPlot(items, title, opts = {}) {   // items: [{label, value (0..1), colour, note, ci:[lo,hi]}]
     const W = 860, L = 220, R = 70, rowH = 30, T = 34, H = T + items.length * rowH + 30, pw = W - L - R, X = (v) => L + v * pw;
     let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"><title>${esc(title)}</title>`;
     for (let v = 0; v <= 1.0001; v += 0.25) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T - 6}" y2="${H - 24}" stroke="#dde2e8"/><text class="tick" x="${X(v)}" y="${H - 8}" text-anchor="middle" fill="#5d6b7a">${Math.round(v * 100)}%</text>`;
@@ -170,31 +303,44 @@
       s += `<text x="${L - 10}" y="${y + rowH / 2 + 4}" text-anchor="end" fill="#1b2430">${esc(it.label)}</text>`;
       if (it.parts) { let x0 = 0; it.parts.forEach((p) => { s += `<rect x="${X(x0)}" y="${y + 5}" width="${Math.max(0, X(x0 + p.v) - X(x0))}" height="${rowH - 10}" fill="${p.c}"/>`; x0 += p.v; }); }
       else s += `<rect x="${X(0)}" y="${y + 5}" width="${Math.max(2, X(it.value) - X(0))}" height="${rowH - 10}" rx="3" fill="${it.colour || '#1769aa'}"/>`;
+      if (it.ci) s += `<line x1="${X(it.ci[0])}" x2="${X(it.ci[1])}" y1="${y + rowH / 2}" y2="${y + rowH / 2}" stroke="#1b2430" stroke-width="2"/><line x1="${X(it.ci[0])}" x2="${X(it.ci[0])}" y1="${y + 9}" y2="${y + rowH - 9}" stroke="#1b2430" stroke-width="2"/><line x1="${X(it.ci[1])}" x2="${X(it.ci[1])}" y1="${y + 9}" y2="${y + rowH - 9}" stroke="#1b2430" stroke-width="2"/>`;
       if (it.note) s += `<text x="${W - R + 8}" y="${y + rowH / 2 + 4}" fill="#1b2430" font-weight="600">${esc(it.note)}</text>`;
     });
     s += `<text x="${L}" y="18" fill="#1b2430" font-weight="600">${esc(title)}</text></svg>`;
     return s;
   }
+
+  /* ================================================================== helpers for text */
   const pfmt = (p) => (isNaN(p) ? '–' : p < 0.001 ? '< .001' : p.toFixed(3).replace(/^0/, ''));
+  const pEq = (p) => (isNaN(p) ? 'p = –' : p < 0.001 ? 'p < .001' : `p = ${pfmt(p)}`);
   const f1 = (v) => (isNaN(v) ? '–' : v.toFixed(1));
+  const pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
+  const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const CITE = 'The test was run and analysed with ListenLab (Smith, 2026).';
   const tools = (id) => `<div class="panel-tools"><button class="small-btn" data-svg="${id}">Download plot (SVG)</button><button class="small-btn" data-png="${id}">Download plot (PNG)</button><button class="small-btn" data-csv="${id}">Download tidy data (CSV)</button><button class="small-btn" data-sum="${id}">Download summary (CSV)</button></div>`;
-  const store = {};    // id -> {svg, tidy, summary, name}
+  const reportBox = (id, text) => `<div class="report"><div class="report-head"><b>Report text</b> <span class="muted small">a starting point for your results section: check it and edit it</span>
+    <button class="small-btn" data-copy="${id}">Copy</button></div><p id="rep_${id}">${esc(text)}</p></div>`;
+  const store2 = {};     // id -> {svg, tidy, summary, name, report}
+  let BLOCKS = [], FILTERED = [];
 
   /* ================================================================== analysis */
   function analyse() {
     const out = $('#out'); if (!ALL.length) { out.innerHTML = ''; return; }
-    let rows = ALL.filter((r) => num(r.preview) !== 1);
+    GROUP = $('#o-group').value;
+    let rows = enriched(ALL).filter((r) => num(r.preview) !== 1);
     if (!$('#o-practice').checked) rows = rows.filter((r) => num(r.practice) !== 1);
     if ($('#o-hp').checked) rows = rows.filter((r) => String(r.headphone_pass) !== '0');
     const blocks = [...new Set(rows.map((r) => r.block_id))];
     if ($('#o-incomplete').checked) {
-      const need = new Set(blocks), have = {};
+      const have = {};
       rows.forEach((r) => { (have[r.session_id] = have[r.session_id] || new Set()).add(r.block_id); });
-      rows = rows.filter((r) => [...need].every((b) => have[r.session_id].has(b)));
+      rows = rows.filter((r) => blocks.every((b) => have[r.session_id].has(b)));
     }
+    FILTERED = rows; BLOCKS = [];
     let html = participantsCard(rows);
     for (const b of [...new Set(rows.map((r) => r.block_id))]) {
       const br = rows.filter((r) => r.block_id === b), type = br[0].block_type;
+      BLOCKS.push({ id: b, type, title: br[0].block_title || b });
       html += type === 'mushra' ? mushraCard(b, br) : type === 'ab' ? abCard(b, br) : discrimCard(b, br);
     }
     out.innerHTML = html;
@@ -202,27 +348,31 @@
 
   function participantsCard(rows) {
     const ids = [...new Set(rows.map((r) => r.session_id))];
-    const qcols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => k.startsWith('q_'));
     const first = Object.fromEntries(ids.map((id) => [id, rows.find((r) => r.session_id === id)]));
-    let html = `<div class="card"><h2>Participants</h2><p><b>${ids.length}</b> participant${ids.length === 1 ? '' : 's'} after the options above, ${rows.length} rows.</p>`;
+    const qcols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => k.startsWith('q_'));
+    let html = `<div class="card"><h2>Participants</h2><p><b>${ids.length}</b> participant${ids.length === 1 ? '' : 's'} with the options below, ${rows.length} rows.</p>`;
     const hp = ids.map((id) => first[id].headphone_pass).filter((v) => v !== '' && v != null);
     if (hp.length) html += `<p>Headphone check: ${hp.filter((v) => String(v) === '1').length} passed, ${hp.filter((v) => String(v) === '0').length} failed.</p>`;
     qcols.forEach((q) => {
-      const vals = ids.map((id) => first[id][q]).filter((v) => v !== '');
+      const vals = ids.map((id) => first[id][q]).filter((v) => v !== '' && v != null);
       const counts = {}; vals.forEach((v) => String(v).split('; ').forEach((x) => { counts[x] = (counts[x] || 0) + 1; }));
       const keys = Object.keys(counts);
-      if (keys.length > 12) { html += `<p class="small"><b>${esc(q.slice(2))}</b>: ${vals.length} answers (free text: see the tidy data).</p>`; return; }
-      html += `<p class="small"><b>${esc(q.slice(2))}</b>: ${keys.sort((a, b) => counts[b] - counts[a]).map((k) => `${esc(k)} (${counts[k]})`).join(', ')}</p>`;
+      if (keys.length > 12) {
+        html += `<details class="small"><summary><b>${esc(colName(q))}</b>: ${vals.length} answers</summary><ul>${vals.slice(0, 200).map((v) => `<li>${esc(v)}</li>`).join('')}</ul></details>`;
+        return;
+      }
+      html += `<p class="small"><b>${esc(colName(q))}</b>: ${keys.sort((a, b) => counts[b] - counts[a]).map((k) => `${esc(k)} (${counts[k]})`).join(', ')}</p>`;
     });
     return html + '</div>';
   }
 
+  /* ------------------------------------------------------------------ MUSHRA */
   function mushraCard(bid, rows) {
-    const title = rows[0].block_title || bid;
+    const title = rows[0].block_title || bid, id = `m_${bid}`;
     const ratings = rows.filter((r) => !isNaN(num(r.rating)));
-    // post-screening (BS.1534-3)
-    const excluded = new Map();
-    const bySession = {}; ratings.forEach((r) => { (bySession[r.session_id] = bySession[r.session_id] || []).push(r); });
+    // post-screening (ITU-R BS.1534-3)
+    const excluded = new Map(), bySession = {};
+    ratings.forEach((r) => { (bySession[r.session_id] = bySession[r.session_id] || []).push(r); });
     const rule = (role, bad, why) => Object.entries(bySession).forEach(([sid, rs]) => {
       const t = rs.filter((r) => r.role === role); if (!t.length) return;
       const n = t.filter((r) => bad(num(r.rating))).length;
@@ -231,101 +381,221 @@
     if ($('#o-screen').checked) rule('hidden_reference', (v) => v < 90, 'rated the hidden reference below 90');
     if ($('#o-anchor').checked) rule('anchor_mid', (v) => v > 90, 'rated the mid anchor above 90');
     const kept = ratings.filter((r) => !excluded.has(r.session_id));
-    const conds = [...new Set(kept.map((r) => r.condition_id))];
-    const info = (c) => kept.find((r) => r.condition_id === c);
+    const info = {}; kept.forEach((r) => { info[r.condition_id] = info[r.condition_id] || r; });
     const roleOrder = { hidden_reference: 0, condition: 1, anchor: 2, anchor_mid: 3, anchor_low: 4 };
-    const groups = conds.map((c) => ({ id: c, label: info(c).condition_label || c, role: info(c).role || 'condition', values: kept.filter((r) => r.condition_id === c).map((r) => num(r.rating)) }))
+    const conds = Object.keys(info).map((c) => ({ id: c, label: info[c].condition_label || c, role: info[c].role || 'condition', values: kept.filter((r) => r.condition_id === c).map((r) => num(r.rating)) }))
       .sort((a, b) => (roleOrder[a.role] ?? 1) - (roleOrder[b.role] ?? 1) || S.mean(b.values) - S.mean(a.values));
-    const id = `m_${bid}`, plot = mushraPlot(groups, `${title}: all trials`);
-    // per-trial plots
-    const trials = [...new Set(kept.map((r) => r.trial_id))];
-    const trialPlots = trials.length > 1 ? trials.map((t) => mushraPlot(groups.map((g) => ({ ...g, values: kept.filter((r) => r.trial_id === t && r.condition_id === g.id).map((r) => num(r.rating)) })),
-      `${kept.find((r) => r.trial_id === t).trial_title || t}`)).join('') : '';
+    const people = [...new Set(kept.map((r) => r.session_id))], trials = [...new Set(kept.map((r) => r.trial_id))];
+    const series = GROUP ? [...new Set(kept.map(groupOf))].sort() : ['All'];
+    const valsFor = (rs, c) => series.map((g) => rs.filter((r) => r.condition_id === c && (!GROUP || groupOf(r) === g)).map((r) => num(r.rating)));
+    const plot = mushraPlot(conds.map((c) => ({ ...c, vals: valsFor(kept, c.id) })), `${title}: all trials${GROUP ? `, by ${colName(GROUP)}` : ''}`, series);
+    const trialPlots = trials.length > 1 ? trials.map((t) => mushraPlot(conds.map((c) => ({ ...c, vals: valsFor(kept.filter((r) => r.trial_id === t), c.id) })),
+      `${kept.find((r) => r.trial_id === t).trial_title || t}`, series)).join('') : '';
     // Friedman + pairwise Wilcoxon on participant × trial blocks
     const blocksMap = {}; kept.forEach((r) => { const k = `${r.session_id}|${r.trial_id}`; (blocksMap[k] = blocksMap[k] || {})[r.condition_id] = num(r.rating); });
-    const order = groups.map((g) => g.id), complete = Object.values(blocksMap).filter((b) => order.every((c) => b[c] !== undefined));
-    let statsHtml = '';
+    const order = conds.map((g) => g.id), complete = Object.values(blocksMap).filter((b) => order.every((c) => b[c] !== undefined));
+    let statsHtml = '', fr = null, pairs = [], wx = [], adj = [];
     if (complete.length >= 2 && order.length >= 2) {
-      const fr = S.friedman(complete.map((b) => order.map((c) => b[c])));
-      const pairs = []; for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) pairs.push([i, j]);
-      const wx = pairs.map(([i, j]) => S.wilcoxon(complete.map((b) => b[order[i]]), complete.map((b) => b[order[j]])));
-      const adj = S.holm(wx.map((w) => w.p));
-      statsHtml = `<p><b>Friedman test:</b> &chi;&sup2;(${fr.df}) = ${fr.chi2.toFixed(2)}, p ${pfmt(fr.p).startsWith('<') ? pfmt(fr.p) : '= ' + pfmt(fr.p)}, n = ${fr.n} blocks (participant &times; trial)${Object.keys(blocksMap).length > fr.n ? `; ${Object.keys(blocksMap).length - fr.n} incomplete blocks left out` : ''}.</p>
+      fr = S.friedman(complete.map((b) => order.map((c) => b[c])));
+      for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) pairs.push([i, j]);
+      wx = pairs.map(([i, j]) => S.wilcoxon(complete.map((b) => b[order[i]]), complete.map((b) => b[order[j]])));
+      adj = S.holm(wx.map((w) => w.p));
+      statsHtml = `<p><b>Friedman test:</b> &chi;&sup2;(${fr.df}) = ${fr.chi2.toFixed(2)}, ${pEq(fr.p)}, n = ${fr.n} blocks (participant &times; trial)${Object.keys(blocksMap).length > fr.n ? `; ${Object.keys(blocksMap).length - fr.n} incomplete blocks left out` : ''}.</p>
         <details><summary>Pairwise comparisons (Wilcoxon signed-rank, Holm-corrected)</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Comparison</th><th>n</th><th>W+</th><th>z</th><th>r</th><th>p</th><th>p (Holm)</th></tr></thead><tbody>
-        ${pairs.map(([i, j], k) => `<tr><td>${esc(groups[i].label)} vs ${esc(groups[j].label)}</td><td>${wx[k].n}</td><td>${wx[k].W}</td><td>${wx[k].z.toFixed(2)}</td><td>${wx[k].n ? (Math.abs(wx[k].z) / Math.sqrt(wx[k].n)).toFixed(2) : '–'}</td><td>${pfmt(wx[k].p)}${wx[k].exact ? '' : '*'}</td><td class="${adj[k] < 0.05 ? 'sig' : ''}">${pfmt(adj[k])}</td></tr>`).join('')}
+        ${pairs.map(([i, j], k) => `<tr><td>${esc(conds[i].label)} vs ${esc(conds[j].label)}</td><td>${wx[k].n}</td><td>${wx[k].W}</td><td>${wx[k].z.toFixed(2)}</td><td>${wx[k].n ? (Math.abs(wx[k].z) / Math.sqrt(wx[k].n)).toFixed(2) : '–'}</td><td>${pfmt(wx[k].p)}${wx[k].exact ? '' : '*'}</td><td class="${adj[k] < 0.05 ? 'sig' : ''}">${pfmt(adj[k])}</td></tr>`).join('')}
         </tbody></table></div><p class="muted small">* normal approximation (ties, or n &gt; 30). Otherwise exact. Bold green: significant at .05 after correction.</p></details>`;
     } else statsHtml = '<p class="muted">Not enough complete data yet for the significance tests.</p>';
-    const summary = groups.map((g) => ({ condition_id: g.id, label: g.label, role: g.role, n: g.values.length, mean: S.mean(g.values), ci95: S.ci(g.values), sd: S.sd(g.values), median: S.quantile(g.values, 0.5), q1: S.quantile(g.values, 0.25), q3: S.quantile(g.values, 0.75) }));
-    store[id] = { svg: plot, tidy: kept, summary, name: `mushra_${bid}` };
+    // groups: Kruskal-Wallis on each participant's mean rating, per condition
+    let groupHtml = '', groupSig = [];
+    if (GROUP && series.length >= 2) {
+      const pm = (c, g) => people.filter((s) => groupOf(kept.find((r) => r.session_id === s)) === g).map((s) => kept.filter((r) => r.session_id === s && r.condition_id === c).map((r) => num(r.rating))).filter((v) => v.length).map(S.mean);
+      const kw = conds.map((c) => ({ c, per: series.map((g) => pm(c.id, g)) })).map((x) => ({ ...x, t: S.kruskal(x.per) }));
+      const kadj = S.holm(kw.map((x) => (isNaN(x.t.p) ? 1 : x.t.p)));
+      groupSig = kw.filter((x, k) => kadj[k] < 0.05).map((x) => x.c.label);
+      groupHtml = `<details open><summary>Groups compared: <b>${esc(colName(GROUP))}</b> (Kruskal-Wallis on each participant's mean rating)</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Condition</th>${series.map((g) => `<th>${esc(g)}<br><span class="muted">mean (n)</span></th>`).join('')}<th>H</th><th>p</th><th>p (Holm)</th></tr></thead><tbody>
+        ${kw.map((x, k) => `<tr><td>${esc(x.c.label)}</td>${x.per.map((v) => `<td>${v.length ? f1(S.mean(v)) : '–'} (${v.length})</td>`).join('')}<td>${isNaN(x.t.H) ? '–' : x.t.H.toFixed(2)}</td><td>${pfmt(x.t.p)}</td><td class="${kadj[k] < 0.05 ? 'sig' : ''}">${pfmt(kadj[k])}</td></tr>`).join('')}
+        </tbody></table></div><p class="muted small">Each participant counts once per condition (their mean over trials). With small groups these tests have little power: treat them as exploratory.</p></details>`;
+    }
+    // listener checks
+    const condMean = (c, notSid) => { const v = ratings.filter((r) => r.condition_id === c && r.session_id !== notSid).map((r) => num(r.rating)); return v.length ? S.mean(v) : NaN; };
+    const lc = Object.entries(bySession).map(([sid, rs]) => {
+      const hr = rs.filter((r) => r.role === 'hidden_reference').map((r) => num(r.rating)), lo = rs.filter((r) => r.role === 'anchor_low').map((r) => num(r.rating));
+      const cs = [...new Set(rs.map((r) => r.condition_id))], mine = cs.map((c) => S.mean(rs.filter((r) => r.condition_id === c).map((r) => num(r.rating)))), others = cs.map((c) => condMean(c, sid));
+      const okIdx = others.map((v, i) => (!isNaN(v) ? i : -1)).filter((i) => i >= 0);
+      const rho = okIdx.length >= 3 ? S.spearman(okIdx.map((i) => mine[i]), okIdx.map((i) => others[i])).rho : NaN;
+      const hrFail = hr.length ? hr.filter((v) => v < 90).length / hr.length : NaN;
+      return { sid, pid: rs[0].participant_id, trials: new Set(rs.map((r) => r.trial_id)).size, hrMed: hr.length ? S.quantile(hr, 0.5) : NaN, hrFail, lo: lo.length ? S.mean(lo) : NaN, rho, out: excluded.has(sid),
+        flag: excluded.has(sid) ? 'left out' : (hrFail > 0.15 || rho < 0.3) ? 'check' : '' };
+    });
+    // order effect: does the button position change ratings?
+    const cellMean = {}; kept.forEach((r) => { const k = `${r.trial_id}|${r.condition_id}`; (cellMean[k] = cellMean[k] || []).push(num(r.rating)); });
+    const withPos = kept.filter((r) => !isNaN(num(r.position)));
+    const resid = withPos.map((r) => num(r.rating) - S.mean(cellMean[`${r.trial_id}|${r.condition_id}`]));
+    const posSp = withPos.length >= 10 ? S.spearman(withPos.map((r) => num(r.position)), resid) : null;
+    const posTab = [...new Set(withPos.map((r) => num(r.position)))].sort((a, b) => a - b).map((p) => { const v = resid.filter((_, i) => num(withPos[i].position) === p); return [p, S.mean(v), v.length]; });
+    const posOK = !posSp || posSp.p >= 0.05;
+    const checksHtml = `<details><summary>Listener checks${lc.some((x) => x.flag === 'check') ? ' <span class="warn-txt">(some listeners to look at)</span>' : ''}</summary>
+      <div class="table-wrap"><table class="stats"><thead><tr><th>Participant</th><th>Trials</th><th>Hidden ref. median</th><th>Hidden ref. &lt; 90</th><th>Low anchor mean</th><th>Agreement &rho;</th><th></th></tr></thead><tbody>
+      ${lc.map((x) => `<tr><td>${esc(x.pid || x.sid)}</td><td>${x.trials}</td><td>${f1(x.hrMed)}</td><td>${isNaN(x.hrFail) ? '–' : pct(x.hrFail, 1) + '%'}</td><td>${f1(x.lo)}</td><td>${isNaN(x.rho) ? '–' : x.rho.toFixed(2)}</td><td class="${x.flag === 'check' ? 'warn-txt' : 'muted'}">${x.flag}</td></tr>`).join('')}
+      </tbody></table></div><p class="muted small"><b>Agreement &rho;</b> is the Spearman correlation between a listener's mean rating of each condition and everyone else's. Low values (below about 0.3) mean that listener ranked the conditions differently from the rest. That may be worth a look, but it isn't a reason on its own to leave them out.</p>
+      ${posSp ? `<p class="small"><b>Position on screen:</b> ${posOK ? 'no clear effect of which numbered button a version was on' : '<span class="warn-txt">ratings depended on the button position</span>'} (Spearman &rho; = ${posSp.rho.toFixed(2)}, ${pEq(posSp.p)}). Mean difference from the version's average, by position: ${posTab.map(([p, m]) => `${p}: ${m >= 0 ? '+' : ''}${f1(m)}`).join(' · ')}.</p>` : ''}</details>`;
+    // summary, report
+    const summary = conds.map((g) => ({ condition_id: g.id, label: g.label, role: g.role, n: g.values.length, mean: S.mean(g.values), ci95: S.ci(g.values), sd: S.sd(g.values), median: S.quantile(g.values, 0.5), q1: S.quantile(g.values, 0.25), q3: S.quantile(g.values, 0.75) }));
+    let rep = `${people.length} listener${people.length === 1 ? '' : 's'} completed the MUSHRA test "${title}" (${trials.length} trial${trials.length === 1 ? '' : 's'})`;
+    rep += excluded.size ? `, after ${excluded.size} ${excluded.size === 1 ? 'was' : 'were'} left out by ITU-R BS.1534-3 post-screening (hidden reference rated below 90 in more than 15% of trials). ` : '. ';
+    rep += `Mean ratings (with 95% confidence intervals) were: ${list(summary.map((s) => `${s.label} ${f1(s.mean)} (±${f1(s.ci95)})`))}. `;
+    if (fr) {
+      rep += `A Friedman test showed ${fr.p < 0.05 ? 'a significant' : 'no significant'} effect of condition, χ²(${fr.df}) = ${fr.chi2.toFixed(2)}, ${pEq(fr.p)}. `;
+      const sig = adj.filter((p) => p < 0.05).length, non = pairs.map(([i, j], k) => [conds[i].label, conds[j].label, adj[k]]).filter((x) => x[2] >= 0.05);
+      rep += `Pairwise Wilcoxon signed-rank tests with Holm correction found significant differences between ${sig} of ${pairs.length} pairs of conditions`;
+      rep += non.length && non.length <= 6 ? `; these pairs did not differ significantly: ${list(non.map(([a, b, p]) => `${a} and ${b} (${pEq(p)})`))}. ` : '. ';
+    }
+    if (GROUP && series.length >= 2) rep += groupSig.length ? `Comparing participants by ${colName(GROUP)}, ratings differed significantly between groups (Kruskal-Wallis, Holm-corrected) for ${list(groupSig)}. ` : `Comparing participants by ${colName(GROUP)}, no condition differed significantly between groups (Kruskal-Wallis, Holm-corrected). `;
+    rep += CITE;
+    store2[id] = { svg: plot, tidy: kept, summary, name: `mushra_${bid}`, report: rep };
     const exHtml = excluded.size ? `<p class="small"><b>Post-screening left out ${excluded.size} participant${excluded.size > 1 ? 's' : ''}:</b> ${[...excluded].map(([s, w]) => `<code>${esc(s)}</code> (${esc(w)})`).join('; ')}.</p>` : ($('#o-screen').checked ? '<p class="small muted">Post-screening: nobody was left out.</p>' : '');
     return `<div class="card"><h2>MUSHRA: ${esc(title)}</h2>
-      <p class="small muted">${new Set(kept.map((r) => r.session_id)).size} participants · ${trials.length} trial${trials.length > 1 ? 's' : ''} · ${kept.length} ratings</p>
+      <p class="small muted">${people.length} participants · ${trials.length} trial${trials.length > 1 ? 's' : ''} · ${kept.length} ratings</p>
       ${exHtml}<div id="${id}">${plot}</div>${tools(id)}
       <div class="table-wrap"><table class="stats"><thead><tr><th>Condition</th><th>Role</th><th>n</th><th>Mean</th><th>95% CI</th><th>SD</th><th>Median</th><th>IQR</th></tr></thead><tbody>
       ${summary.map((s) => `<tr><td>${esc(s.label)}</td><td>${esc(s.role)}</td><td>${s.n}</td><td>${f1(s.mean)}</td><td>&plusmn; ${f1(s.ci95)}</td><td>${f1(s.sd)}</td><td>${f1(s.median)}</td><td>${f1(s.q1)}–${f1(s.q3)}</td></tr>`).join('')}
-      </tbody></table></div>${statsHtml}
-      ${trialPlots ? `<details><summary>Each trial separately</summary>${trialPlots}</details>` : ''}</div>`;
+      </tbody></table></div>${statsHtml}${groupHtml}${checksHtml}
+      ${trialPlots ? `<details><summary>Each trial separately</summary>${trialPlots}</details>` : ''}${reportBox(id, rep)}</div>`;
   }
 
+  /* ------------------------------------------------------------------ A/B preference */
   function abCard(bid, rows) {
     const title = rows[0].block_title || bid, id = `ab_${bid}`;
-    const pairs = [...new Set(rows.map((r) => r.trial_id))], items = [], summary = [];
+    const pairs = [...new Set(rows.map((r) => r.trial_id))], items = [], summary = [], reps = [];
+    const series = GROUP ? [...new Set(rows.map(groupOf))].sort() : [null];
     pairs.forEach((p) => {
       const pr = rows.filter((r) => r.trial_id === p), a = pr[0].a_label || pr[0].a_id, b = pr[0].b_label || pr[0].b_id;
-      const na = pr.filter((r) => r.choice === 'a').length, nb = pr.filter((r) => r.choice === 'b').length, nn = pr.filter((r) => r.choice === 'none').length, n = pr.length;
-      const p2 = S.binom2(na, na + nb);
-      summary.push({ trial_id: p, version_1: a, version_2: b, n, prefer_1: na, prefer_2: nb, no_preference: nn, p_binomial_two_sided: p2 });
-      items.push({ label: `${a} vs ${b}`, parts: [{ v: na / n, c: '#1769aa' }, { v: nn / n, c: '#c9d3de' }, { v: nb / n, c: '#2f8a4c' }], note: `p ${pfmt(p2)}` });
+      series.forEach((g) => {
+        const rs = g == null ? pr : pr.filter((r) => groupOf(r) === g);
+        const na = rs.filter((r) => r.choice === 'a').length, nb = rs.filter((r) => r.choice === 'b').length, nn = rs.filter((r) => r.choice === 'none').length, n = rs.length;
+        if (!n) return;
+        const p2 = S.binom2(na, na + nb), lab = `${a} vs ${b}${g == null ? '' : ` · ${g}`}`;
+        summary.push({ trial_id: p, group: g ?? '', version_1: a, version_2: b, n, prefer_1: na, prefer_2: nb, no_preference: nn, p_binomial_two_sided: p2 });
+        items.push({ label: lab, parts: [{ v: na / n, c: '#1769aa' }, { v: nn / n, c: '#c9d3de' }, { v: nb / n, c: '#2f8a4c' }], note: `p ${pfmt(p2)}` });
+        if (g == null) reps.push(`For ${a} versus ${b}, ${na} of ${n} answers (${pct(na, n)}%) preferred ${a} and ${nb} (${pct(nb, n)}%) preferred ${b}${nn ? `, with ${nn} giving no preference` : ''}. ${p2 < 0.05 ? 'This preference was significant' : 'This difference was not significant'} (two-sided binomial test${nn ? ' excluding "no preference"' : ''}, ${pEq(p2)}).`);
+      });
     });
     const plot = barPlot(items, `${title}: preference (blue = version 1, grey = no preference, green = version 2)`);
-    store[id] = { svg: plot, tidy: rows, summary, name: `ab_${bid}` };
+    const rep = `${new Set(rows.map((r) => r.session_id)).size} participants took part in the A/B preference test "${title}". ${reps.join(' ')} ${CITE}`;
+    store2[id] = { svg: plot, tidy: rows, summary, name: `ab_${bid}`, report: rep };
     return `<div class="card"><h2>A/B preference: ${esc(title)}</h2><p class="small muted">${new Set(rows.map((r) => r.session_id)).size} participants · ${rows.length} answers</p>
       <div id="${id}">${plot}</div>${tools(id)}
-      <div class="table-wrap"><table class="stats"><thead><tr><th>Pair</th><th>n</th><th>Prefer version 1</th><th>Prefer version 2</th><th>No preference</th><th>p (binomial, 2-sided)</th></tr></thead><tbody>
-      ${summary.map((s) => `<tr><td>${esc(s.version_1)} vs ${esc(s.version_2)}</td><td>${s.n}</td><td>${s.prefer_1} (${Math.round(100 * s.prefer_1 / s.n)}%)</td><td>${s.prefer_2} (${Math.round(100 * s.prefer_2 / s.n)}%)</td><td>${s.no_preference}</td><td class="${s.p_binomial_two_sided < 0.05 ? 'sig' : ''}">${pfmt(s.p_binomial_two_sided)}</td></tr>`).join('')}
-      </tbody></table></div></div>`;
+      <div class="table-wrap"><table class="stats"><thead><tr><th>Pair</th>${GROUP ? '<th>Group</th>' : ''}<th>n</th><th>Prefer version 1</th><th>Prefer version 2</th><th>No preference</th><th>p (binomial, 2-sided)</th></tr></thead><tbody>
+      ${summary.map((s) => `<tr><td>${esc(s.version_1)} vs ${esc(s.version_2)}</td>${GROUP ? `<td>${esc(s.group)}</td>` : ''}<td>${s.n}</td><td>${s.prefer_1} (${pct(s.prefer_1, s.n)}%)</td><td>${s.prefer_2} (${pct(s.prefer_2, s.n)}%)</td><td>${s.no_preference}</td><td class="${s.p_binomial_two_sided < 0.05 ? 'sig' : ''}">${pfmt(s.p_binomial_two_sided)}</td></tr>`).join('')}
+      </tbody></table></div>${reportBox(id, rep)}</div>`;
   }
 
+  /* ------------------------------------------------------------------ ABX / AXB */
   function discrimCard(bid, rows) {
     const title = rows[0].block_title || bid, type = rows[0].block_type.toUpperCase(), id = `d_${bid}`;
-    const pairs = [...new Set(rows.map((r) => r.trial_id))];
+    const pairs = [...new Set(rows.map((r) => r.trial_id))], summary = [], items = [], reps = [];
     let html = `<div class="card"><h2>${type}: ${esc(title)}</h2><p class="small muted">${new Set(rows.map((r) => r.session_id)).size} participants · ${rows.length} answers</p>`;
-    const summary = [], items = [];
     pairs.forEach((p) => {
       const pr = rows.filter((r) => r.trial_id === p), a = pr[0].a_label || pr[0].a_id, b = pr[0].b_label || pr[0].b_id;
       const people = [...new Set(pr.map((r) => r.session_id))].map((sid) => {
-        const rs = pr.filter((r) => r.session_id === sid), k = rs.filter((r) => num(r.correct) === 1).length;
-        return { session_id: sid, participant_id: rs[0].participant_id, trial_id: p, pair: `${a} vs ${b}`, correct: k, n: rs.length, p_one_sided: S.binomGE(k, rs.length), critical: S.critical(rs.length) };
+        const rs = pr.filter((r) => r.session_id === sid), k = rs.filter((r) => num(r.correct) === 1).length, ci = S.clopper(k, rs.length);
+        return { session_id: sid, participant_id: rs[0].participant_id, group: GROUP ? groupOf(rs[0]) : '', trial_id: p, pair: `${a} vs ${b}`, correct: k, n: rs.length, ci_low: ci[0], ci_high: ci[1], p_one_sided: S.binomGE(k, rs.length), critical: S.critical(rs.length) };
       });
-      const K = people.reduce((s, x) => s + x.correct, 0), N = people.reduce((s, x) => s + x.n, 0), Ppool = S.binomGE(K, N);
+      const K = people.reduce((s, x) => s + x.correct, 0), N = people.reduce((s, x) => s + x.n, 0), Ppool = S.binomGE(K, N), ci = S.clopper(K, N);
+      const better = people.filter((x) => x.p_one_sided < 0.05).length;
       summary.push(...people);
-      items.push({ label: `${a} vs ${b} (all)`, value: K / N, colour: Ppool < 0.05 ? '#2f8a4c' : '#5d6b7a', note: `${K}/${N}` });
-      people.forEach((x) => items.push({ label: `  ${x.participant_id || x.session_id}`, value: x.correct / x.n, colour: x.p_one_sided < 0.05 ? '#2f8a4cbb' : '#9aa7b5', note: `${x.correct}/${x.n}` }));
-      html += `<p><b>${esc(a)} vs ${esc(b)}:</b> ${K} of ${N} answers correct (${Math.round(100 * K / N)}%), pooled one-sided binomial p ${pfmt(Ppool).startsWith('<') ? pfmt(Ppool) : '= ' + pfmt(Ppool)}.
-        ${people.filter((x) => x.p_one_sided < 0.05).length} of ${people.length} participants did better than guessing on their own (p &lt; .05).</p>`;
+      items.push({ label: `${a} vs ${b} (all)`, value: K / N, ci, colour: Ppool < 0.05 ? '#2f8a4c' : '#5d6b7a', note: `${K}/${N}` });
+      if (GROUP) [...new Set(people.map((x) => x.group))].sort().forEach((g) => {
+        const gp = people.filter((x) => x.group === g), k = gp.reduce((s, x) => s + x.correct, 0), n = gp.reduce((s, x) => s + x.n, 0);
+        items.push({ label: `  ${g}`, value: k / n, ci: S.clopper(k, n), colour: S.binomGE(k, n) < 0.05 ? '#2f8a4cbb' : '#9aa7b5', note: `${k}/${n}` });
+      });
+      else people.forEach((x) => items.push({ label: `  ${x.participant_id || x.session_id}`, value: x.correct / x.n, colour: x.p_one_sided < 0.05 ? '#2f8a4cbb' : '#9aa7b5', note: `${x.correct}/${x.n}` }));
+      html += `<p><b>${esc(a)} vs ${esc(b)}:</b> ${K} of ${N} answers correct (${pct(K, N)}%, 95% CI ${pct(ci[0], 1)}–${pct(ci[1], 1)}%), pooled one-sided binomial ${pEq(Ppool)}.
+        ${better} of ${people.length} participants did better than guessing on their own (p &lt; .05).</p>`;
+      reps.push(`For ${a} versus ${b}, listeners identified X correctly in ${K} of ${N} trials (${pct(K, N)}%, 95% Clopper-Pearson CI ${pct(ci[0], 1)}–${pct(ci[1], 1)}%), which is ${Ppool < 0.05 ? 'significantly above' : 'not significantly above'} chance (one-sided binomial test on pooled answers, ${pEq(Ppool)}). ${better} of ${people.length} listeners individually scored above chance (p < .05).`);
     });
-    const plot = barPlot(items, `${title}: proportion correct (green = better than chance, p < .05)`, { chance: 0.5 });
-    store[id] = { svg: plot, tidy: rows, summary, name: `${type.toLowerCase()}_${bid}` };
+    const plot = barPlot(items, `${title}: proportion correct with 95% CI (green = better than chance, p < .05)`, { chance: 0.5 });
+    const rep = `${new Set(rows.map((r) => r.session_id)).size} participants took part in the ${type} test "${title}". ${reps.join(' ')} ${CITE}`;
+    store2[id] = { svg: plot, tidy: rows, summary, name: `${type.toLowerCase()}_${bid}`, report: rep };
     html += `<div id="${id}">${plot}</div>${tools(id)}
-      <details><summary>Each participant</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Participant</th><th>Pair</th><th>Correct</th><th>%</th><th>Needed for p &lt; .05</th><th>p (1-sided)</th></tr></thead><tbody>
-      ${summary.map((x) => `<tr><td>${esc(x.participant_id || x.session_id)}</td><td>${esc(x.pair)}</td><td>${x.correct}/${x.n}</td><td>${Math.round(100 * x.correct / x.n)}</td><td>${isFinite(x.critical) ? x.critical : 'not possible'}</td><td class="${x.p_one_sided < 0.05 ? 'sig' : ''}">${pfmt(x.p_one_sided)}</td></tr>`).join('')}
-      </tbody></table></div></details></div>`;
-    return html;
+      <details><summary>Each participant</summary><div class="table-wrap"><table class="stats"><thead><tr><th>Participant</th>${GROUP ? '<th>Group</th>' : ''}<th>Pair</th><th>Correct</th><th>%</th><th>95% CI</th><th>Needed for p &lt; .05</th><th>p (1-sided)</th></tr></thead><tbody>
+      ${summary.map((x) => `<tr><td>${esc(x.participant_id || x.session_id)}</td>${GROUP ? `<td>${esc(x.group)}</td>` : ''}<td>${esc(x.pair)}</td><td>${x.correct}/${x.n}</td><td>${pct(x.correct, x.n)}</td><td>${pct(x.ci_low, 1)}–${pct(x.ci_high, 1)}%</td><td>${isFinite(x.critical) ? x.critical : 'not possible'}</td><td class="${x.p_one_sided < 0.05 ? 'sig' : ''}">${pfmt(x.p_one_sided)}</td></tr>`).join('')}
+      </tbody></table></div></details>${reportBox(id, rep)}`;
+    return html + '</div>';
   }
+
+  /* ================================================================== R script */
+  const rq = (s) => JSON.stringify(String(s));
+  function rScript() {
+    const lines = [
+      `# ListenLab analysis script, made by the ListenLab analysis page on ${new Date().toISOString().slice(0, 10)}.`,
+      '# It repeats the main analysis so you can check it and build on it. It needs only base R.',
+      '# Keep this file and results.csv in the same folder, set that folder as your working directory, then run:',
+      '#   source("analysis.R")',
+      '# (Small differences from the web page are possible where R uses exact p-values and the page uses an approximation.)',
+      '',
+      'd <- read.csv("results.csv", stringsAsFactors = FALSE, check.names = FALSE)',
+      `cat("Participants:", length(unique(d$session_id)), "\\n")`, '',
+    ];
+    const g = GROUP ? '`' + GROUP + '`' : null;
+    BLOCKS.forEach((b) => {
+      lines.push(`# ---------------------------------------------------------------- ${b.type.toUpperCase()}: ${b.title}`);
+      if (b.type === 'mushra') {
+        lines.push(`m <- subset(d, block_id == ${rq(b.id)} & !is.na(rating))`);
+        if ($('#o-screen').checked) lines.push('# ITU-R BS.1534-3 post-screening: leave out listeners who rated the hidden reference below 90 in more than 15% of trials',
+          'hr <- subset(m, role == "hidden_reference")', 'if (nrow(hr) > 0) {', '  fail <- tapply(hr$rating < 90, hr$session_id, mean)', '  m <- subset(m, !(session_id %in% names(fail)[fail > 0.15]))', '}');
+        if ($('#o-anchor').checked) lines.push('ma <- subset(m, role == "anchor_mid")', 'if (nrow(ma) > 0) {', '  high <- tapply(ma$rating > 90, ma$session_id, mean)', '  m <- subset(m, !(session_id %in% names(high)[high > 0.15]))', '}');
+        lines.push('ci95 <- function(x) qt(0.975, length(x) - 1) * sd(x) / sqrt(length(x))',
+          'print(aggregate(rating ~ condition_label, data = m, FUN = function(x) round(c(n = length(x), mean = mean(x), ci95 = ci95(x), median = median(x)), 1)))',
+          `boxplot(rating ~ condition_label, data = m, ylim = c(0, 100), las = 2, ylab = "Rating", xlab = "", main = ${rq(b.title)})`,
+          '# Friedman test: each participant x trial is a block; incomplete blocks are dropped',
+          'm$block <- interaction(m$session_id, m$trial_id, drop = TRUE)',
+          'k <- length(unique(m$condition_id))',
+          'mc <- m[m$block %in% names(which(table(m$block) == k)), ]',
+          'mc <- mc[order(mc$block, mc$condition_id), ]',
+          'print(friedman.test(rating ~ condition_id | block, data = mc))',
+          'print(pairwise.wilcox.test(mc$rating, mc$condition_id, paired = TRUE, p.adjust.method = "holm"))');
+        if (g) lines.push(`# Groups (${colName(GROUP)}): Kruskal-Wallis on each participant's mean rating, per condition`,
+          `pm <- aggregate(rating ~ session_id + condition_label + ${g}, data = m, FUN = mean)`,
+          'for (cnd in unique(pm$condition_label)) {', '  cat("\\n", cnd, "\\n")', `  print(kruskal.test(rating ~ ${g}, data = subset(pm, condition_label == cnd)))`, '}');
+      } else if (b.type === 'ab') {
+        lines.push(`a <- subset(d, block_id == ${rq(b.id)})`, 'for (t in unique(a$trial_id)) {', '  x <- subset(a, trial_id == t)',
+          '  n1 <- sum(x$choice == "a"); n2 <- sum(x$choice == "b")',
+          '  cat("\\n", x$a_label[1], "vs", x$b_label[1], ": version 1 =", n1, ", version 2 =", n2, ", no preference =", sum(x$choice == "none"), "\\n")',
+          '  print(binom.test(n1, n1 + n2))', '}');
+      } else {
+        lines.push(`x <- subset(d, block_id == ${rq(b.id)})`, 'for (t in unique(x$trial_id)) {', '  y <- subset(x, trial_id == t)',
+          '  cat("\\n", y$a_label[1], "vs", y$b_label[1], ": pooled", sum(y$correct), "of", nrow(y), "correct\\n")',
+          '  print(binom.test(sum(y$correct), nrow(y), alternative = "greater"))',
+          '  per <- aggregate(correct ~ session_id, data = y, FUN = function(v) c(correct = sum(v), n = length(v)))',
+          '  per$p <- mapply(function(k, n) binom.test(k, n, alternative = "greater")$p.value, per$correct[, "correct"], per$correct[, "n"])',
+          '  print(per)', '}');
+      }
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+  $('#dl-r').addEventListener('click', () => save(zip([['results.csv', toCSV(FILTERED)], ['analysis.R', rScript()]]), 'listenlab-analysis.zip'));
+  $('#copy-all').addEventListener('click', async () => {
+    const txt = BLOCKS.map((b) => { const s = Object.values(store2).find((x) => x.name.endsWith('_' + b.id)); return s ? s.report : ''; }).filter(Boolean).join('\n\n');
+    try { await navigator.clipboard.writeText(txt); $('#copy-all').textContent = 'Copied'; setTimeout(() => { $('#copy-all').textContent = 'Copy all the report text'; }, 2000); } catch (e) { }
+  });
 
   /* ================================================================== downloads */
   document.addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-copy]');
+    if (c) { const s = store2[c.dataset.copy]; try { await navigator.clipboard.writeText(s.report); c.textContent = 'Copied'; } catch (er) { } return; }
     const b = e.target.closest('[data-svg],[data-png],[data-csv],[data-sum]'); if (!b) return;
-    const id = b.dataset.svg || b.dataset.png || b.dataset.csv || b.dataset.sum, s = store[id]; if (!s) return;
+    const id = b.dataset.svg || b.dataset.png || b.dataset.csv || b.dataset.sum, s = store2[id]; if (!s) return;
     if (b.dataset.svg) save(new Blob([s.svg], { type: 'image/svg+xml' }), `${s.name}.svg`);
     else if (b.dataset.csv) save(new Blob([toCSV(s.tidy)], { type: 'text/csv' }), `${s.name}_tidy.csv`);
     else if (b.dataset.sum) save(new Blob([toCSV(s.summary)], { type: 'text/csv' }), `${s.name}_summary.csv`);
     else {
       const img = new Image(), url = URL.createObjectURL(new Blob([s.svg], { type: 'image/svg+xml' }));
       img.onload = () => {
-        const vb = s.svg.match(/viewBox="0 0 (\d+) (\d+)"/), w = +vb[1] * 2, h = +vb[2] * 2, c = document.createElement('canvas');
-        c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
-        c.toBlob((bl) => save(bl, `${s.name}.png`)); URL.revokeObjectURL(url);
+        const vb = s.svg.match(/viewBox="0 0 (\d+) (\d+)"/), w = +vb[1] * 2, h = +vb[2] * 2, cv = document.createElement('canvas');
+        cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+        cv.toBlob((bl) => save(bl, `${s.name}.png`)); URL.revokeObjectURL(url);
       };
       img.src = url;
     }

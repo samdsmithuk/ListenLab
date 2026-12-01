@@ -71,3 +71,11 @@ table.stats th { color: var(--muted); font-weight: 600; }
 }
 
 .est-row { margin-top: -4px; }
+.load-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.load-grid .card { margin-bottom: 0; }
+#group-row select { display: inline-block; width: auto; margin: 0 8px; }
+.report { margin-top: 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 14px; background: var(--bg); }
+.report-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.report-head .small-btn { margin-left: auto; }
+.report p { margin: 8px 0 0; font-size: .93rem; }
+@media (max-width: 760px) { .load-grid { grid-template-columns: 1fr; } }

@@ -15,30 +15,67 @@
 
 <main class="wide">
   <h1>Results analysis</h1>
-  <p class="lead">Load your results to see plots and statistics for every part of the test. Everything happens in this browser:
-    the files are not uploaded anywhere.</p>
+  <p class="lead">Load your results to see plots, statistics and checks for every part of the test, with text you can start your results section from.
+    Everything is worked out in this browser: your data isn't sent anywhere else.</p>
 
-  <div class="card">
-    <h2>Load results</h2>
-    <p>Use any mix of:</p>
-    <ul class="how">
-      <li>the <b>Results</b> tab of your Google Sheet: <i>File &rarr; Download &rarr; Comma-separated values (.csv)</i> with that tab open;</li>
-      <li>CSV files that participants downloaded and sent to you.</li>
-    </ul>
-    <p class="muted small">Rows that appear in more than one file are counted only once.</p>
-    <div class="drop" id="drop">Drop CSV files here, or <label class="link-like">choose files<input type="file" id="files" multiple accept=".csv,text/csv" hidden></label></div>
-    <div class="actions"><button id="example">Try it with the example data</button><span class="muted small">12 made-up listeners who took the demo test</span></div>
-    <p id="load-msg" class="small"></p>
+  <div class="load-grid">
+    <div class="card">
+      <h2>Read straight from your Google Sheet</h2>
+      <p class="small">The quickest way, and always up to date. It needs a password that only you know.</p>
+      <label class="field">Web-app URL <span class="muted small" id="s-url-note"></span>
+        <input id="s-url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
+      <label class="field">Password<input id="s-key" type="password" autocomplete="off" spellcheck="false"></label>
+      <label class="check small"><input type="checkbox" id="s-remember"> Remember on this computer
+        <span class="muted">(only on your own computer)</span></label>
+      <div class="actions"><button id="s-connect" class="primary">Load my results</button><button id="s-refresh" hidden>Refresh</button></div>
+      <p id="s-state" class="small"></p>
+      <details id="s-setup"><summary>First time? Set up the password (2 minutes)</summary>
+        <ol class="how small">
+          <li><button class="small-btn" id="s-gen">Make a password</button> It appears in the Password box above, and as a line of code:
+            <div id="s-line-wrap" hidden><pre class="code" id="s-line"></pre><button class="small-btn" id="s-copy-line">Copy the line</button></div></li>
+          <li>Open your Sheet, then <b>Extensions &rarr; Apps Script</b>. Near the top, replace the line <code>var READ_KEY = '';</code> with the line you copied,
+            and click <b>Save</b>.</li>
+          <li><b>Deploy &rarr; Manage deployments &rarr;</b> the pencil icon &rarr; <b>Version: New version &rarr; Deploy</b>. The URL stays the same.</li>
+          <li>Press <b>Load my results</b>. Tick <b>Remember on this computer</b> so you don't have to type the password again.</li>
+        </ol>
+        <p class="muted small">Don't put this password in the Test builder or <code>config.json</code>: those are public. Your Sheet needs the script from ListenLab 1.2 or later.</p>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Or load CSV files</h2>
+      <ul class="how small">
+        <li>From your Sheet: open the <b>Results</b> tab and choose <i>File &rarr; Download &rarr; Comma-separated values (.csv)</i>.
+          Add the <b>Participants</b> tab the same way if you want to compare groups by the questions after the test.</li>
+        <li>Files that participants downloaded and sent to you.</li>
+      </ul>
+      <div class="drop" id="drop">Drop CSV files here, or <label class="link-like">choose files<input type="file" id="files" multiple accept=".csv,text/csv" hidden></label></div>
+      <div class="actions"><button id="example">Try it with the example data</button><span class="muted small">12 made-up listeners who took the demo test</span></div>
+    </div>
   </div>
+  <p id="load-msg" class="small"></p>
+  <p><button class="small-btn" id="clear" hidden>Clear all the loaded data</button></p>
 
   <div class="card" id="options" hidden>
     <h2>Options</h2>
+    <div class="field" id="group-row" hidden>Compare groups of participants by
+      <select id="o-group"></select>
+      <span class="muted small">uses their answers to your questions</span></div>
     <label class="check"><input type="checkbox" id="o-practice"> Include practice parts</label>
     <label class="check"><input type="checkbox" id="o-hp"> Leave out participants who failed the headphone check</label>
     <label class="check"><input type="checkbox" id="o-incomplete"> Leave out participants who didn't finish every part</label>
     <label class="check"><input type="checkbox" id="o-screen" checked> MUSHRA post-screening (ITU-R BS.1534-3): leave out participants who rated the hidden reference
       below 90 in more than 15% of trials</label>
     <label class="check"><input type="checkbox" id="o-anchor"> &hellip;and those who rated the mid anchor above 90 in more than 15% of trials</label>
+  </div>
+
+  <div class="card" id="downloads" hidden>
+    <h2>Take it further</h2>
+    <div class="actions">
+      <button id="dl-r" class="primary">Download an R script and the data (.zip)</button>
+      <button id="copy-all">Copy all the report text</button>
+    </div>
+    <p class="muted small">The R script repeats this analysis with the options above, using only base R, so you or a reviewer can check it and build on it.
+      The report text gives the numbers in a standard form; always read it through and edit it for your own report.</p>
   </div>
 
   <div id="out"></div>
@@ -51,17 +88,19 @@
         (each participant &times; trial is a block; incomplete blocks are dropped), then <b>Wilcoxon signed-rank tests</b> between every pair of
         conditions with <b>Holm</b> correction. Exact p-values are used when there are no ties and n &le; 30, otherwise the normal approximation.
         <i>r</i> = |z|/&radic;n is an effect size.</li>
+      <li><b>Groups:</b> a <b>Kruskal-Wallis</b> test for each condition, on each participant's mean rating, with Holm correction across conditions.</li>
+      <li><b>Listener checks:</b> how each listener rated the hidden reference and low anchor, and the Spearman correlation between their mean rating of each
+        condition and everyone else's. The position check tests whether ratings depended on which numbered button a version was on.</li>
       <li><b>A/B:</b> a two-sided exact binomial test of version 1 against version 2 (50/50 if there is no preference). "No preference" answers are left out of the test.</li>
-      <li><b>ABX / AXB:</b> a one-sided exact binomial test against guessing (50% correct). This is done for each participant and for all answers pooled.
-        Pooling treats every answer as independent, so report the per-participant results too.</li>
-      <li>These pages are meant to help you explore and check your data. Before you publish or submit your work, confirm the key results in R, SPSS, MATLAB or Python
-        using the <i>tidy data</i> download.</li>
+      <li><b>ABX / AXB:</b> a one-sided exact binomial test against guessing (50% correct), with exact (Clopper-Pearson) 95% confidence intervals.
+        This is done for each participant and for all answers pooled. Pooling treats every answer as independent, so report the per-participant results too.</li>
+      <li>Before you publish or submit your work, confirm the key results with the R script, or in SPSS, MATLAB or Python using the tidy data.</li>
     </ul>
   </div>
 </main>
 
 <footer class="cite-foot">ListenLab &copy; 2026 Dr Samuel Smith, Department of Computer Science, Birmingham City University &middot; free to use under the <a href="https://gitlab.com/SamDSmithUK/ListenLab/-/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.
-  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.1.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
+  If you use it in your work, please cite it: <i>Smith, S. (2026). ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests (Version 1.2.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab</i></footer>
 
 <script src="analysis.js"></script>
 </body>

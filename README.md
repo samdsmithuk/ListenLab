@@ -133,7 +133,8 @@ This is where your results will go. It takes about five minutes, once.
 
 **Optional, but a good idea:** lock the Sheet to your test. Near the top of the script, change `var TEST_ID = '';` to your Test ID from
 step 2 of the builder, e.g. `var TEST_ID = 'my-listening-test';`, then deploy a new version (see the notes below). The Sheet then rejects
-results from any other test, so a second test can't write into it by mistake.
+results from any other test, so a second test can't write into it by mistake. (A second line, `READ_KEY`, is for reading your
+results on the analysis page: see step 6.)
 
 The web-app URL is visible to anyone who looks inside your public test, so the script also checks everything it receives. It only accepts
 data that looks like results from a listening test, with limits on size, and it never runs or stores spreadsheet formulas. That stops stray
@@ -166,9 +167,23 @@ Don't change your test once real participants have started. If you must, give it
 
 ## Step 6: Analyse your results
 
-1. In the Sheet, open the **Results** tab and choose **File → Download → Comma-separated values (.csv)**.
-2. Open **`analysis.html`** on your site and drop the CSV in. You can add CSV files that participants emailed you too. Rows that appear twice are only counted once.
-   **Try it with the example data** shows what you'll get.
+Open **`analysis.html`** on your site (or press **Try it with the example data** first, to see what you'll get).
+
+**The quick way: read straight from your Sheet.** This needs a password, which keeps your participants' data private (your Sheet's
+web address is visible inside the public test, so without a password anyone could read the results). Setting it up takes two minutes, once:
+
+1. On the analysis page, open **First time? Set up the password** and press **Make a password**. Copy the line it shows,
+   e.g. `var READ_KEY = '…';`.
+2. In your Sheet, open **Extensions → Apps Script**, replace the line `var READ_KEY = '';` near the top with the line you copied, and click **Save**.
+3. **Deploy → Manage deployments →** the pencil icon → **Version: New version → Deploy**. The URL stays the same.
+4. Back on the analysis page, the web-app URL is usually filled in already. Press **Load my results**, and tick **Remember on this computer**
+   (on your own computer only). After that, **Refresh** brings in new results whenever you like.
+
+Never put the password in the Test builder or `config.json`, because those are public.
+
+**Or use CSV files.** In the Sheet, open the **Results** tab and choose **File → Download → Comma-separated values (.csv)**, then drop the file
+onto the analysis page. Add the **Participants** tab the same way if you want to compare groups using the questions after the test. You can also
+add CSV files that participants emailed you. Rows that appear more than once are only counted once.
 
 You'll get:
 
@@ -176,18 +191,20 @@ You'll get:
   (Holm-corrected). The ITU-R BS.1534-3 post-screening is on by default: it leaves out listeners who rated the hidden reference below 90 in more
   than 15% of trials.
 - **A/B:** how many people preferred each version, with a binomial test.
-- **ABX / AXB:** % correct for each participant and pooled, with binomial tests against guessing.
-- Options to leave out practice parts, people who failed the headphone check, and people who didn't finish.
-- Downloads of each plot (SVG for papers and reports, or PNG) and of tidy data and summary tables (CSV).
+- **ABX / AXB:** % correct for each participant and pooled, with exact 95% confidence intervals and binomial tests against guessing.
+- **Compare groups:** choose a question (e.g. listening experience) and every plot and table is split by the answers, with Kruskal-Wallis tests
+  for MUSHRA.
+- **Listener checks (MUSHRA):** how each listener rated the hidden reference and low anchor, how well they agree with everyone else, and whether
+  ratings depended on which numbered button a version was on.
+- **Report text:** a paragraph for each part with the key numbers in a standard form, ready to copy into your results section and edit.
+  It ends with a citation for ListenLab.
+- **An R script:** **Download an R script and the data** gives you a zip with your data and a script that repeats the analysis using only base R,
+  so you, a colleague or a reviewer can check it and build on it.
+- Options to leave out practice parts, people who failed the headphone check, and people who didn't finish, plus downloads of each plot
+  (SVG for papers and reports, or PNG) and of tidy data and summary tables (CSV).
 
-Confirm your key results in R, SPSS, MATLAB or Python using the tidy data. For example, in R:
-
-```r
-d <- read.csv("mushra_codec_tidy.csv")
-friedman.test(rating ~ condition_id | interaction(session_id, trial_id), data = d)
-```
-
-and in MATLAB:
+Always read the report text through, and confirm your key results with the R script or your own analysis before you publish or submit.
+To use MATLAB instead, load the tidy data, for example:
 
 ```matlab
 T = readtable('mushra_codec_tidy.csv');
@@ -264,7 +281,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.1.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.2.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -273,7 +290,7 @@ This tool is free to use. If you use it for a project, dissertation, paper or re
   author    = {Smith, Samuel},
   title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
-  version   = {1.1.0},
+  version   = {1.2.0},
   publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }
