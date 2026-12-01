@@ -19,7 +19,7 @@ table.lib td { border-bottom: 1px solid var(--line); padding: 6px 8px; white-spa
 table.lib tr.missing td { background: var(--warn-bg); }
 .tag { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 .tag.gen { background: #efe9ff; color: #6a5acd; }
-.warn-txt { color: #b5651d; font-weight: 600; }
+.warn-txt { color: #94500f; font-weight: 600; }
 .ok-txt { color: var(--ok); font-weight: 600; }
 .bad { color: #c2412d; }
 dl.types { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 14px; font-size: .93rem; }
@@ -90,3 +90,7 @@ table.stats th { color: var(--muted); font-weight: 600; }
 .acr-trial .gain-note { grid-column: 2 / -1; }
 .names-help { margin-top: -4px; }
 @media (max-width: 760px) { .acr-trial { grid-template-columns: 1fr; } }
+
+/* accessibility */
+label:focus-within.button-like, label:focus-within.link-like { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.lib caption { text-align: left; }

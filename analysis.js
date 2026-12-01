@@ -53,6 +53,9 @@
     return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
   }
 
+  /** announce something to screen readers without moving focus */
+  const say = (msg) => { const el = document.getElementById('sr-live'); if (!el) return; el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 60); };
+
   /* ================================================================== data sources */
   const src = { sheet: null, csv: [] };   // the Sheet (if connected) and any CSV files
   let ALL = [], PARTS = {};
@@ -86,6 +89,7 @@
       } catch (e) { bad.push(f.name); }
     }
     refresh(bad.length ? `<span class="bad">Not a ListenLab results file: ${esc(bad.join(', '))}.</span>` : '');
+    say(ALL.length ? `Loaded. The results are below, one section for each part of the test.` : 'No results loaded.');
   }
   $('#example').addEventListener('click', async () => {
     try { const r = await fetch('examples/example-results.csv'); if (!r.ok) throw 0; loadFiles([new File([await r.blob()], 'example-results.csv')]); }
@@ -131,7 +135,7 @@
       if ($('#s-remember').checked) store.set(SHEET_KEY, { url, key }); else store.del(SHEET_KEY);
       st.innerHTML = `<span class="ok-txt">&#10003; Read ${src.sheet.results.length} rows and ${src.sheet.participants.length} participants at ${new Date().toLocaleTimeString()}.</span>`;
       $('#s-refresh').hidden = false; $('#s-setup').open = false;
-      refresh();
+      refresh(); say('Results loaded from your Sheet. They are below, one section for each part of the test.');
     } catch (e) {
       st.innerHTML = '<span class="bad">No answer from the Sheet.</span> <span class="muted">Check the URL (it ends in <code>/exec</code>), and that you deployed a <b>new version</b> of the script after adding the password.</span>';
     }
@@ -186,7 +190,7 @@
   function mushraPlot(conds, title, series = ['All']) {
     const W = 860, L = 56, R = 16, T = series.length > 1 ? 52 : 34, B = 110, H = 380 + T - 34, pw = W - L - R, ph = H - T - B, n = conds.length, bw = pw / n, k = series.length;
     const Y = (v) => T + ph * (1 - v / 100);
-    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"><title>${esc(title)}</title>`;
+    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" role="img" aria-label="${esc(title)}. The numbers are in the table below the plot."><title>${esc(title)}</title>`;
     ['Excellent', 'Good', 'Fair', 'Poor', 'Bad'].forEach((lab, i) => {
       s += `<rect x="${L}" y="${Y(100 - i * 20)}" width="${pw}" height="${ph / 5}" fill="${i % 2 ? '#eef3f8' : '#f8fafc'}"/>`;
       s += `<text class="tick" x="${W - R - 4}" y="${Y(90 - i * 20) + 4}" text-anchor="end" fill="#8a97a6">${lab}</text>`;
@@ -218,7 +222,7 @@
   }
   function barPlot(items, title, opts = {}) {   // items: [{label, value (0..1), colour, note, ci:[lo,hi]}]
     const W = 860, L = 220, R = 70, rowH = 30, T = 34, H = T + items.length * rowH + 30, pw = W - L - R, X = (v) => L + v * pw;
-    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"><title>${esc(title)}</title>`;
+    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" role="img" aria-label="${esc(title)}. The numbers are in the table below the plot."><title>${esc(title)}</title>`;
     for (let v = 0; v <= 1.0001; v += 0.25) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${T - 6}" y2="${H - 24}" stroke="#dde2e8"/><text class="tick" x="${X(v)}" y="${H - 8}" text-anchor="middle" fill="#5d6b7a">${Math.round(v * 100)}%</text>`;
     if (opts.chance != null) s += `<line x1="${X(opts.chance)}" x2="${X(opts.chance)}" y1="${T - 10}" y2="${H - 24}" stroke="#c2412d" stroke-dasharray="4 3"/><text class="tick" x="${X(opts.chance) + 4}" y="${H - 28}" fill="#c2412d">chance</text>`;
     items.forEach((it, i) => {
@@ -240,9 +244,9 @@
   const pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
   const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   const CITE = 'The test was run and analysed with ListenLab (Smith, 2026).';
-  const tools = (id) => `<div class="panel-tools"><button class="small-btn" data-svg="${id}">Download plot (SVG)</button><button class="small-btn" data-png="${id}">Download plot (PNG)</button><button class="small-btn" data-csv="${id}">Download tidy data (CSV)</button><button class="small-btn" data-sum="${id}">Download summary (CSV)</button></div>`;
+  const tools = (id) => `<div class="panel-tools" role="group" aria-label="Downloads"><button class="small-btn" data-svg="${id}">Download plot (SVG)</button><button class="small-btn" data-png="${id}">Download plot (PNG)</button><button class="small-btn" data-csv="${id}">Download tidy data (CSV)</button><button class="small-btn" data-sum="${id}">Download summary (CSV)</button></div>`;
   const reportBox = (id, text) => `<div class="report"><div class="report-head"><b>Report text</b> <span class="muted small">a starting point for your results section: check it and edit it</span>
-    <button class="small-btn" data-copy="${id}">Copy</button></div><p id="rep_${id}">${esc(text)}</p></div>`;
+    <button class="small-btn" data-copy="${id}" aria-label="Copy this report text">Copy</button></div><p id="rep_${id}">${esc(text)}</p></div>`;
   const store2 = {};     // id -> {svg, tidy, summary, name, report}
   let BLOCKS = [], FILTERED = [];
 
@@ -267,6 +271,10 @@
       html += type === 'mushra' ? mushraCard(b, br) : type === 'ab' ? abCard(b, br) : type === 'acr' ? acrCard(b, br) : discrimCard(b, br);
     }
     out.innerHTML = html;
+    // tables: header cells are column headers, and each part's buttons say which part they belong to
+    const qa = (q) => [...out.querySelectorAll(q)];
+    qa('thead th').forEach((th) => th.setAttribute('scope', 'col'));
+    qa('.card').forEach((card) => { const h = card.querySelector('h2'); const g = card.querySelector('.panel-tools'); if (h && g) g.setAttribute('aria-label', `Downloads for ${h.textContent}`); });
   }
 
   function participantsCard(rows) {
@@ -451,7 +459,7 @@
   function mosPlot(conds, title, series, labels) {   // conds: [{label, role, vals: [values per series]}]
     const k = series.length, top = labels.length, W = 860, L = 120, R = 16, T = k > 1 ? 52 : 34, B = 110, H = 360 + T - 34, pw = W - L - R, ph = H - T - B, bw = pw / conds.length;
     const Y = (v) => T + ph * (1 - (v - 1) / (top - 1));
-    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif"><title>${esc(title)}</title>`;
+    let s = `<svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" role="img" aria-label="${esc(title)}. The numbers are in the table below the plot."><title>${esc(title)}</title>`;
     labels.forEach((lab, i) => { const v = i + 1; s += `<line x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dde2e8"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#5d6b7a" font-size="12">${v} ${esc(lab)}</text>`; });
     conds.forEach((g, i) => {
       const slot = bw * 0.7 / k;

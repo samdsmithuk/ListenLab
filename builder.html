@@ -8,12 +8,14 @@
 <link rel="stylesheet" href="builder.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to the builder</a>
 <header class="topbar">
   <div class="brand">ListenLab &middot; Test builder</div>
   <nav class="links small"><a href="./">The test</a><a href="analysis.html">Analysis</a><a id="guide-link" href="https://gitlab.com/" target="_blank" rel="noopener">Guide</a></nav>
 </header>
 
-<main class="wide">
+<main class="wide" id="main">
+  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <h1>Test builder</h1>
   <p class="lead">Set up your listening test here, then copy the result into <code>config.json</code> in your GitLab project.
     Your work is saved in this browser as you go.</p>
@@ -47,7 +49,7 @@
     <h2>Or start from</h2>
     <div class="actions">
       <button id="load-project">Load this project's config.json</button>
-      <label class="button-like">Open a config.json file<input type="file" id="open-config" accept=".json,application/json" hidden></label>
+      <label class="button-like">Open a config.json file<input type="file" id="open-config" accept=".json,application/json" class="sr-only"></label>
       <button id="new-test">Start a new, empty test</button>
       <span class="muted small" id="draft-state"></span>
     </div>
@@ -58,7 +60,7 @@
     <h2><span class="step">1</span> Audio files</h2>
     <p>Add the audio files for your test: the same files you upload to the <code>audio</code> folder of your project.
       The builder checks them (length, sample rate, level) and uses them for the preview. They are not uploaded anywhere.</p>
-    <div class="drop" id="drop">Drop audio files here, or <label class="link-like">choose files<input type="file" id="add-files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,.opus,.m4a" hidden></label>
+    <div class="drop" id="drop">Drop audio files here, or <label class="link-like">choose files<input type="file" id="add-files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,.opus,.m4a" class="sr-only"></label>
       <div class="muted small">WAV (16 or 24-bit) works in every browser. Use the same sample rate for every file (48 kHz is a good choice).</div></div>
     <div id="lib"></div>
     <div class="actions" id="gen-actions" hidden>
@@ -143,7 +145,7 @@
       follow <a id="sheet-guide" href="#" target="_blank" rel="noopener">the steps in the guide</a>, then paste your web-app URL here.</p>
     <label class="field">Google Apps Script web-app URL <span class="muted">(ends in <code>/exec</code>)</span>
       <input data-path="results.endpoint" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
-    <div class="actions"><button id="test-endpoint">Test the connection</button><span id="endpoint-state" class="small"></span></div>
+    <div class="actions"><button id="test-endpoint">Test the connection</button><span id="endpoint-state" class="small" role="status"></span></div>
     <h3>At the end of the test <span class="muted">(optional)</span></h3>
     <p class="small">Only for recruitment sites such as Prolific (paid participants) or SONA (course credit): they need each participant to be
       sent to a completion link at the end, to confirm they finished. <b>Leave these empty if you share the test's link yourself.</b>
@@ -160,11 +162,12 @@
   <section class="card" id="finish-card">
     <h2><span class="step">6</span> Check, preview and publish</h2>
     <div id="checks"></div>
+    <p class="sr-only" id="checks-sum" aria-live="polite"></p>
     <div class="actions">
       <button id="preview" class="primary big">Preview the test</button>
       <button id="copy-config" class="big">Copy config.json</button>
       <button id="download-config">Download config.json</button>
-      <span id="copy-state" class="small"></span>
+      <span id="copy-state" class="small" role="status"></span>
     </div>
     <ol class="how" id="publish-steps">
       <li>Upload your audio files to the <code>audio</code> folder of your project <span id="gl-audio"></span>.</li>
@@ -175,7 +178,7 @@
     <p class="small">Once the site has rebuilt, check that it has your latest <code>config.json</code> and that every audio file it needs is there.
       Do this from your test's own web address.</p>
     <div class="actions"><button id="check-site">Check the published site</button></div>
-    <div id="site-state"></div>
+    <div id="site-state" role="status"></div>
     <details><summary>Show config.json</summary><pre class="code" id="json-out"></pre></details>
   </section>
 </main>

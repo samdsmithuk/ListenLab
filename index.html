@@ -7,15 +7,17 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to the test</a>
 <header class="topbar">
   <div class="brand" id="brand">Listening test</div>
   <div class="top-right">
-    <span class="save-state" id="save-state" hidden></span>
-    <div class="progress" id="progress" hidden><div></div></div>
+    <span class="save-state" id="save-state" role="status" hidden></span>
+    <div class="progress" id="progress" role="progressbar" aria-label="Progress through the test" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div></div></div>
   </div>
 </header>
 
-<main>
+<main id="main">
+  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <!-- ============ LOADING THE CONFIG ============ -->
   <section id="boot" class="screen">
     <p class="muted">Loading the test&hellip;</p>
@@ -67,7 +69,7 @@
     <div class="card"><div id="c-text" class="prose"></div><p class="note" id="c-contact"></p></div>
     <div class="card" id="c-statements"></div>
     <div class="actions spread">
-      <span class="todo" id="c-todo"></span>
+      <span class="todo" id="c-todo" aria-live="polite"></span>
       <button id="c-next" class="primary big" disabled>I agree, continue</button>
     </div>
   </section>
@@ -78,7 +80,7 @@
     <p class="lead">A few short questions before the listening starts.</p>
     <form class="card" id="q-form" novalidate></form>
     <div class="actions spread">
-      <span class="todo" id="q-todo"></span>
+      <span class="todo" id="q-todo" aria-live="polite"></span>
       <button id="q-next" class="primary big">Continue</button>
     </div>
   </section>
@@ -108,8 +110,8 @@
       <div class="actions">
         <button id="hp-play" class="primary big">Play the three tones</button>
       </div>
-      <div class="hp-choices" id="hp-choices">
-        <button data-i="0" disabled>1</button><button data-i="1" disabled>2</button><button data-i="2" disabled>3</button>
+      <div class="hp-choices" id="hp-choices" role="group" aria-label="Which tone was the quietest?">
+        <button data-i="0" disabled aria-label="Tone 1">1</button><button data-i="1" disabled aria-label="Tone 2">2</button><button data-i="2" disabled aria-label="Tone 3">3</button>
       </div>
       <p class="muted small">The quietest tone is the one that sounds softest. Pick 1, 2 or 3.</p>
     </div>
@@ -130,7 +132,7 @@
   <!-- ============ LOADING ============ -->
   <section id="loading" class="screen" hidden>
     <h2 id="loading-msg">Loading audio&hellip;</h2>
-    <div class="meter"><div id="loading-bar"></div></div>
+    <div class="meter" id="loading-meter" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-bar"></div></div>
   </section>
 
   <!-- ============ AUDIO ERROR ============ -->
@@ -145,18 +147,18 @@
     <div class="card transport">
       <div class="transport-row">
         <button class="primary play t-play" aria-label="Play">
-          <svg viewBox="0 0 24 24" class="i-play"><path d="M7 4.5v15l12-7.5z"/></svg>
-          <svg viewBox="0 0 24 24" class="i-pause"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
+          <svg viewBox="0 0 24 24" class="i-play" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z"/></svg>
+          <svg viewBox="0 0 24 24" class="i-pause" aria-hidden="true" focusable="false"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
           <span class="lbl">Play</span>
         </button>
         <button class="t-rewind" title="Back to the start (or the start of the loop)" aria-label="Back to the start">
-          <svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
         </button>
         <span class="time t-time">0:00.0</span>
         <span class="loop-info t-loop-info">Drag across the waveform to loop a section</span>
         <button class="small-btn t-clear-loop" hidden>Clear loop</button>
       </div>
-      <canvas class="wave" aria-label="Waveform: click to move the playhead, drag to loop a section"></canvas>
+      <canvas class="wave" role="img" aria-label="Waveform of the clip. With a mouse: click to move the playhead, or drag to loop a section."></canvas>
     </div>
   </template>
 
@@ -171,12 +173,12 @@
       <div class="board" id="m-board">
         <div class="scale">
           <div class="scale-head"></div>
-          <div class="bands"><span>Excellent</span><span>Good</span><span>Fair</span><span>Poor</span><span>Bad</span></div>
+          <div class="bands" aria-hidden="true"><span>Excellent</span><span>Good</span><span>Fair</span><span>Poor</span><span>Bad</span></div>
           <div class="scale-foot"></div>
         </div>
         <div class="col ref-col">
-          <button class="sample ref" data-pos="0"><span class="sname"><span class="long">Reference</span><span class="short">Ref</span></span><span class="dot"></span></button>
-          <div class="rate-area ref-area"><div class="ref-note">The original.<br>Compare every version with this.</div></div>
+          <button class="sample ref" data-pos="0" aria-label="Reference"><span class="sname" aria-hidden="true"><span class="long">Reference</span><span class="short">Ref</span></span><span class="dot" aria-hidden="true"></span></button>
+          <div class="rate-area ref-area" aria-hidden="true"><div class="ref-note">The original.<br>Compare every version with this.</div></div>
           <div class="val">&nbsp;</div>
         </div>
         <div class="cols" id="m-cols"></div>
@@ -186,10 +188,10 @@
       <textarea id="m-comment" rows="2"></textarea>
     </label>
     <div class="actions spread">
-      <span id="m-todo" class="todo"></span>
+      <span id="m-todo" aria-live="polite" class="todo"></span>
       <button id="m-next" class="primary big" disabled>Next</button>
     </div>
-    <p class="keys">Keys: <kbd>Space</kbd> play/pause &middot; <kbd>R</kbd> reference &middot; <kbd>1</kbd>&ndash;<kbd>9</kbd> versions
+    <p class="keys">Keys: <kbd>Space</kbd> play/pause (when not on a button) &middot; <kbd>R</kbd> reference &middot; <kbd>1</kbd>&ndash;<kbd>9</kbd> versions
       &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> previous/next &middot; <kbd>&uarr;</kbd><kbd>&darr;</kbd> nudge the score (hold Shift for 10)</p>
   </section>
 
@@ -215,7 +217,7 @@
       <textarea id="p-comment" rows="2"></textarea>
     </label>
     <div class="actions spread">
-      <span id="p-todo" class="todo"></span>
+      <span id="p-todo" aria-live="polite" class="todo"></span>
       <button id="p-next" class="primary big" disabled>Next</button>
     </div>
     <p class="keys" id="p-keys"></p>
@@ -231,9 +233,9 @@
       <button id="r-play" class="primary big">&#9654; Play</button>
       <div class="meter acr-meter"><div id="r-bar"></div></div>
     </div>
-    <div class="card"><div class="rating-list" id="r-ratings"></div></div>
+    <div class="card"><div class="rating-list" id="r-ratings" role="group"></div></div>
     <div class="actions spread">
-      <span id="r-todo" class="todo"></span>
+      <span id="r-todo" aria-live="polite" class="todo"></span>
       <button id="r-next" class="primary big" disabled>Next</button>
     </div>
     <p class="keys">Keys: <kbd>Space</kbd> play &middot; <kbd>1</kbd>&ndash;<kbd>5</kbd> choose a rating</p>
@@ -243,7 +245,7 @@
   <section id="finish" class="screen" hidden>
     <h1 id="f-title">Thank you!</h1>
     <div id="f-text" class="prose lead"></div>
-    <div class="card" id="f-save"><p id="f-save-msg"></p><p id="f-continue-msg" class="small" hidden></p></div>
+    <div class="card" id="f-save"><p id="f-save-msg" role="status"></p><p id="f-continue-msg" class="small" hidden></p></div>
     <div class="card code-card" id="f-code">
       <p class="small muted">Your participant code</p>
       <p><span class="pcode" id="f-code-val"></span> <button class="small-btn" id="f-code-copy">Copy</button></p>

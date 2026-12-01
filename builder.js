@@ -13,6 +13,9 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   };
   const DRAFT = 'lt-builder';
+  /** announce something to screen readers without moving focus */
+  const say = (msg) => { const el = document.getElementById('sr-live'); if (!el) return; el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 60); };
+
 
   /* ================================================================== defaults */
   const SUGGESTED = [
@@ -158,6 +161,8 @@
       lib.set(f.name, e); analyse(e);
     }
     renderLib(); render();
+    const n = [...files].filter((f) => /\.(wav|flac|mp3|ogg|opus|m4a|aac|aiff?)$/i.test(f.name)).length;
+    say(n ? `Added ${n} audio file${n > 1 ? 's' : ''}. They are listed in step 1.` : 'Those files are not audio files.');
   }
   $('#add-files').addEventListener('change', (ev) => { addFiles(ev.target.files); ev.target.value = ''; });
   const drop = $('#drop');
@@ -196,7 +201,7 @@
       }
       if (!tr.conditions.some((c) => fileName(c.file) === name)) tr.conditions.push({ id: uniqueId(tr.conditions, `anchor_${tag}`), file: `audio/${name}`, label, role });
     }
-    if (made.length) addFiles(made);
+    if (made.length) { addFiles(made); say(`Made ${made.length} anchor file${made.length > 1 ? 's' : ''}. Download them with "Download the generated files" in step 1.`); }
     if (!quiet) { save(); render(); }
   }
   // a minimal ZIP writer (no compression) for downloading generated files
@@ -241,7 +246,7 @@
   function renderLib() {
     const names = libNames(), used = new Set([...referencedFiles()].map(fileName));
     if (!names.length) { $('#lib').innerHTML = '<p class="muted small">No files yet.</p>'; $('#gen-actions').hidden = true; return; }
-    $('#lib').innerHTML = `<div class="table-wrap"><table class="lib"><thead><tr><th>File</th><th>Length</th><th>Rate</th><th>Bits</th><th>Ch</th><th>Peak</th><th>Loudness</th><th></th><th></th></tr></thead><tbody>${names.map((n) => {
+    $('#lib').innerHTML = `<div class="table-wrap"><table class="lib"><caption class="sr-only">Your audio files</caption><thead><tr><th>File</th><th>Length</th><th>Rate</th><th>Bits</th><th>Ch</th><th>Peak</th><th>Loudness</th><th></th><th></th></tr></thead><tbody>${names.map((n) => {
       const e = lib.get(n);
       if (!e) return `<tr class="missing"><td><code>${esc(n)}</code></td><td colspan="6" class="muted">In config.json but not added here, so it can't be checked or previewed.</td><td>${used.has(n) ? '<span class="tag">used</span>' : ''}</td><td></td></tr>`;
       const st = e.status === 'analysing' ? '<span class="muted">checking…</span>' : e.status === 'error' ? `<span class="bad">${esc(e.error)}</span>` : '';
@@ -249,7 +254,7 @@
         <td>${fmtDur(e.duration)}</td><td>${e.sr ? (e.sr / 1000) + ' kHz' : e.duration != null ? '?' : ''}</td><td>${e.bits || ''}</td><td>${e.ch || ''}</td>
         <td class="${e.peakDb > -0.1 ? 'warn-txt' : ''}">${e.peakDb != null ? e.peakDb.toFixed(1) + ' dBFS' : ''}</td><td>${e.lufs != null ? e.lufs.toFixed(1) + ' LUFS' : st}</td>
         <td>${used.has(n) ? '<span class="tag">used</span>' : ''}</td>
-        <td><button class="small-btn" data-act="play" data-name="${esc(n)}" title="Listen">&#9654;</button> <button class="small-btn" data-act="removeFile" data-name="${esc(n)}" title="Remove from this list">&times;</button></td></tr>`;
+        <td><button class="small-btn" data-act="play" data-name="${esc(n)}" title="Listen" aria-label="Listen to ${esc(n)}">&#9654;</button> <button class="small-btn" data-act="removeFile" data-name="${esc(n)}" title="Remove from this list" aria-label="Remove ${esc(n)} from the list">&times;</button></td></tr>`;
     }).join('')}</tbody></table></div>`;
     $('#gen-actions').hidden = ![...lib.values()].some((e) => e.generated);
   }
@@ -270,24 +275,24 @@
           </div>
           ${['select', 'radio', 'checkbox'].includes(q.type) ? `<label class="field">Choices <span class="muted">(one per line)</span><textarea data-path="${L}.${i}.options" data-kind="lines" rows="3"></textarea></label>` : ''}
         </div>
-        <div class="row-tools"><button class="small-btn" data-act="qUp" data-list="${L}" data-i="${i}" title="Move up">&uarr;</button><button class="small-btn" data-act="qDel" data-list="${L}" data-i="${i}" title="Remove">&times;</button></div>
+        <div class="row-tools"><button class="small-btn" data-act="qUp" data-list="${L}" data-i="${i}" title="Move up" aria-label="Move question ${i + 1} up">&uarr;</button><button class="small-btn" data-act="qDel" data-list="${L}" data-i="${i}" title="Remove" aria-label="Remove question ${i + 1}">&times;</button></div>
       </div>`).join('') || '<p class="muted small">No questions.</p>';
   }
 
   function trialHTML(b, bi, t, ti) {
     const P = `blocks.${bi}.trials.${ti}`;
-    const head = `<div class="trial-top"><b>Trial ${ti + 1}</b><input class="title-in" data-path="${P}.title" placeholder="Title shown to participants (optional)">
-      <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this trial">&times;</button></div>`;
+    const head = `<div class="trial-top"><b>Trial ${ti + 1}</b><input class="title-in" data-path="${P}.title" placeholder="Title shown to participants (optional)" aria-label="Trial ${ti + 1} title, shown to participants (optional)">
+      <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this trial" aria-label="Remove trial ${ti + 1}">&times;</button></div>`;
     if (b.type === 'mushra') {
       const refName = fileName(t.reference);
       const rows = libNames().filter((n) => n !== refName).map((n) => {
         const k = t.conditions.findIndex((c) => fileName(c.file) === n), on = k >= 0;
         return `<div class="cond${on ? ' on' : ''}"><label class="check"><input type="checkbox" data-act="cond" data-b="${bi}" data-t="${ti}" data-name="${esc(n)}"${on ? ' checked' : ''}> <code>${esc(n)}</code></label>
-          ${on ? `<input data-path="${P}.conditions.${k}.label" placeholder="Label (for your results)"><select data-path="${P}.conditions.${k}.role">
+          ${on ? `<input data-path="${P}.conditions.${k}.label" placeholder="Label (for your results)" aria-label="Label for ${esc(n)}"><select data-path="${P}.conditions.${k}.role" aria-label="Role of ${esc(n)}">
             <option value="condition">Condition</option><option value="anchor_low">Low anchor</option><option value="anchor_mid">Mid anchor</option><option value="anchor">Other anchor</option></select>` : ''}</div>`;
       }).join('');
       return `<div class="trial">${head}
-        <label class="field">Reference<select data-path="${P}.reference" data-kind="file" data-rerender>${fileOpts()}</select></label>
+        <label class="field">Reference<select data-path="${P}.reference" data-kind="file" data-rerender aria-label="Trial ${ti + 1} reference">${fileOpts()}</select></label>
         <div class="field">Versions to rate <span class="muted">(tick each file; ${b.hiddenReference ? 'a hidden reference is added automatically' : 'no hidden reference'})</span>
           <div class="conds">${rows || '<p class="muted small">Add files in step 1 first.</p>'}</div></div>
         <div class="actions"><button class="small-btn" data-act="anchors" data-b="${bi}" data-t="${ti}">Make ITU anchors from the reference (3.5 kHz and 7 kHz low-pass)</button></div>
@@ -296,11 +301,11 @@
     }
     if (b.type === 'acr') {
       return `<div class="trial acr-trial"><b>${ti + 1}</b>
-        <label class="field">File<select data-path="${P}.file" data-kind="file" data-acr data-rerender>${fileOpts()}</select></label>
-        <label class="field">Condition <span class="muted">(clips with the same condition are averaged together)</span><input data-path="${P}.condition_label" placeholder="e.g. Codec A, 16 kbit/s"></label>
-        <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this clip">&times;</button>${gainNote(b, t)}</div>`;
+        <label class="field">File<select data-path="${P}.file" data-kind="file" data-acr data-rerender aria-label="Clip ${ti + 1} file">${fileOpts()}</select></label>
+        <label class="field">Condition <span class="muted">(clips with the same condition are averaged together)</span><input data-path="${P}.condition_label" placeholder="e.g. Codec A, 16 kbit/s" aria-label="Clip ${ti + 1} condition"></label>
+        <button class="small-btn" data-act="tDel" data-b="${bi}" data-t="${ti}" title="Remove this clip" aria-label="Remove clip ${ti + 1}">&times;</button>${gainNote(b, t)}</div>`;
     }
-    const side = (s, name) => `<div class="side"><label class="field">${name}<select data-path="${P}.${s}.file" data-kind="file" data-side="${s}" data-rerender>${fileOpts()}</select></label>
+    const side = (s, name) => `<div class="side"><label class="field">${name}<select data-path="${P}.${s}.file" data-kind="file" data-side="${s}" data-rerender aria-label="Trial ${ti + 1}, ${name}">${fileOpts()}</select></label>
       <label class="field">Label <span class="muted">(for your results)</span><input data-path="${P}.${s}.label"></label></div>`;
     return `<div class="trial">${head}<div class="grid2">${side('a', b.type === 'ab' ? 'Version 1' : 'Stimulus A')}${side('b', b.type === 'ab' ? 'Version 2' : 'Stimulus B')}</div>
       <p class="muted small">${b.type === 'ab' ? 'Which one is shown as "A" is swapped at random (and balanced across repeats).' : b.type === 'abx' ? 'X is A in half of the repeats and B in the other half, in random order.' : 'X matches the first clip in half the repeats; the order of the two references is also swapped and balanced.'}</p>${gainNote(b, t)}</div>`;
@@ -334,8 +339,8 @@
       opt('matchLoudness', ty === 'acr' ? 'Match the loudness of all the clips' : 'Match loudness within each trial', ty === 'acr' ? '(BS.1770: every clip is played at the median loudness of the clips in this part)' : '(BS.1770: a gain is applied at playback so every version is as loud as the first. Usually right unless loudness is part of what you are testing)') +
       opt('practice', 'This is a practice part', '(results are marked practice=1 and left out of the analysis)');
     return `<div class="block" data-type="${ty}">
-      <div class="block-top"><span class="badge type-${ty}">${TYPE_NAME[ty]}</span><input class="title-in" data-path="${P}.title" placeholder="Part title">
-        <div class="row-tools"><button class="small-btn" data-act="bUp" data-i="${i}" title="Move up">&uarr;</button><button class="small-btn" data-act="bDel" data-i="${i}" title="Remove this part">&times;</button></div></div>
+      <div class="block-top"><span class="badge type-${ty}">${TYPE_NAME[ty]}</span><input class="title-in" data-path="${P}.title" placeholder="Part title" aria-label="Part ${i + 1} title">
+        <div class="row-tools"><button class="small-btn" data-act="bUp" data-i="${i}" title="Move up" aria-label="Move part ${i + 1} up">&uarr;</button><button class="small-btn" data-act="bDel" data-i="${i}" title="Remove this part" aria-label="Remove part ${i + 1}">&times;</button></div></div>
       <label class="field">Instructions <span class="muted">(shown before this part starts)</span><textarea data-path="${P}.instructions" rows="3"></textarea></label>
       <div class="opts">${opts}</div>
       <div class="trials">${b.trials.map((t, ti) => trialHTML(b, i, t, ti)).join('')}</div>
@@ -538,10 +543,12 @@
   let outT = 0;
   function scheduleOutputs() { clearTimeout(outT); outT = setTimeout(outputs, 150); }
   function outputs() {
-    const cs = checks(), icon = { error: '&#10007;', warn: '!', info: 'i' };
+    const cs = checks(), icon = { error: '&#10007;', warn: '!', info: 'i' }, spoken = { error: 'Problem: ', warn: 'Warning: ', info: 'Note: ' };
     $('#checks').innerHTML = cs.length
-      ? `<ul class="checks">${cs.map(([l, m]) => `<li class="${l}"><span>${icon[l]}</span>${esc(m)}</li>`).join('')}</ul>`
+      ? `<ul class="checks">${cs.map(([l, m]) => `<li class="${l}"><span aria-hidden="true">${icon[l]}</span><span class="sr-only">${spoken[l]}</span>${esc(m)}</li>`).join('')}</ul>`
       : '<p class="ok-txt">&#10003; Everything looks good.</p>';
+    const ne = cs.filter(([l]) => l === 'error').length, sum = ne ? `${ne} problem${ne > 1 ? 's' : ''} to fix before you preview.` : 'No problems to fix.';
+    if ($('#checks-sum').textContent !== sum) $('#checks-sum').textContent = sum;
     $('#json-out').textContent = JSON.stringify(exportConfig(), null, 2);
     const e = estimate();
     $('#dur-est').innerHTML = cfg.blocks.length ? `Estimated time: <b>${e.lo}&ndash;${e.hi} minutes</b>${e.unknown ? ` <span class="muted">(${e.unknown} file${e.unknown > 1 ? 's' : ''} not in the list in step 1, counted as 10 s)</span>` : ''}. Pilot it to check.` : '';
@@ -596,6 +603,7 @@
     const keep = { researcher: cfg.researcher, results: cfg.results, finishUrl: cfg.finishUrl, screenOutUrl: cfg.screenOutUrl };
     const t = TEMPLATES[name]();
     cfg = normalise(Object.assign(blank(), t, keep, { id: cfg.id && cfg.id !== 'my-listening-test' ? cfg.id : slug(t.title).replace(/_/g, '-') }));
+    say(`Template applied: ${t.title}. Next, add your audio files in step 1.`);
     save(); render();
     $('#files-card').scrollIntoView({ behavior: 'smooth' });
   }
@@ -637,6 +645,7 @@
     const msg = `Replace the trials in this part with ${what} made from your file names?` + (skipped.length ? `\n\nLeft out (no file named ..._ref, or nothing to compare): ${skipped.join(', ')}` : '');
     if (!confirm(msg)) return;
     b.trials = trials; save(); render();
+    say(`Made ${trials.length} ${b.type === 'acr' ? 'clips' : 'trials'} from your file names.`);
   }
   async function anchorsForAll(bi, el) {
     const b = cfg.blocks[bi]; el.disabled = true;
@@ -691,8 +700,8 @@
       if (missing.length) add('error', `${missing.length} of ${files.length} audio files are missing from the site: ${missing.join(', ')}. Upload them to the audio folder (names are case-sensitive).`);
       else add('ok', `All ${files.length} audio files that the test uses are on the site.`);
     }
-    const icon = { error: '&#10007;', warn: '!', ok: '&#10003;' };
-    st.innerHTML = `<ul class="checks">${out.map(([l, m]) => `<li class="${l}"><span>${icon[l]}</span>${esc(m)}</li>`).join('')}</ul>`;
+    const icon = { error: '&#10007;', warn: '!', ok: '&#10003;' }, spoken = { error: 'Problem: ', warn: 'Warning: ', ok: 'OK: ' };
+    st.innerHTML = `<ul class="checks">${out.map(([l, m]) => `<li class="${l}"><span aria-hidden="true">${icon[l]}</span><span class="sr-only">${spoken[l]}</span>${esc(m)}</li>`).join('')}</ul>`;
   });
 
   /* ================================================================== preview, copy, download */

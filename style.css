@@ -300,3 +300,12 @@ button.sample.big-sample.x { border-style: dashed; border-width: 2px; }
 a.button-like { display: inline-block; font-weight: 600; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; background: var(--surface); color: var(--ink); }
 a.button-like.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 a.button-like.big { padding: 11px 22px; font-size: 1.02rem; }
+
+/* ---------- accessibility ---------- */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 50; background: var(--accent); color: var(--accent-ink); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+.skip-link:focus { top: 8px; }
+h1:focus, h2:focus { outline: none; }
+.score:focus-visible { outline: 2px solid var(--active); outline-offset: 4px; border-radius: 6px; }
+a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

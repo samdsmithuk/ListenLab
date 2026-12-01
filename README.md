@@ -249,6 +249,20 @@ After changing either line, click **Save**, then **Deploy → Manage deployments
 - **Volume:** browsers can't calibrate playback level. The volume page asks people to set a comfortable level and leave it. Mention this in
   your method section.
 
+## Accessibility
+
+ListenLab works with screen readers (NVDA, JAWS, VoiceOver) and with the keyboard alone, for both participants and researchers.
+
+- **The test:** each new page is announced. Buttons say what they are and whether a version has been played ("Version 2, played").
+  MUSHRA sliders work with the arrow keys (Page Up / Page Down for steps of 10, Home and End for 0 and 100) and announce the rating ("72, Good").
+  Messages such as "Still to rate: 3, 5" and "The clip has finished. Now choose a rating" are read out. Keyboard shortcuts are listed on each page.
+- **The builder and analysis pages:** every field and button has a clear name, file pickers can be reached with Tab, the checks are read as
+  "Problem", "Warning" or "Note", and the plots are described, with all their numbers in the tables below them.
+- **Limits:** looping a short section of the waveform needs a mouse (keyboard users can still switch between whole versions), and the
+  plots themselves are visual.
+
+If you have participants who use a screen reader, try the test with one yourself first (NVDA is free on Windows, and VoiceOver is built into Macs).
+
 ## Troubleshooting
 
 | Problem | What to do |

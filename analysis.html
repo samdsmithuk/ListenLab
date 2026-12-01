@@ -8,12 +8,14 @@
 <link rel="stylesheet" href="builder.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to the analysis</a>
 <header class="topbar">
   <div class="brand">ListenLab &middot; Results analysis</div>
   <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a></nav>
 </header>
 
-<main class="wide">
+<main class="wide" id="main">
+  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <h1>Results analysis</h1>
   <p class="lead">Load your results to see plots, statistics and checks for every part of the test, with text you can start your results section from.
     Everything is worked out in this browser: your data isn't sent anywhere else.</p>
@@ -28,7 +30,7 @@
       <label class="check small"><input type="checkbox" id="s-remember"> Remember on this computer
         <span class="muted">(only on your own computer)</span></label>
       <div class="actions"><button id="s-connect" class="primary">Load my results</button><button id="s-refresh" hidden>Refresh</button></div>
-      <p id="s-state" class="small"></p>
+      <p id="s-state" class="small" role="status"></p>
       <details id="s-setup"><summary>First time? Set up the password (2 minutes)</summary>
         <ol class="how small">
           <li><b>Choose a password.</b> Type one in the Password box above, or <button class="small-btn" id="s-gen">Make a password</button>.
@@ -51,17 +53,17 @@
           Add the <b>Participants</b> tab the same way if you want to compare groups by the questions after the test.</li>
         <li>Files that participants downloaded and sent to you.</li>
       </ul>
-      <div class="drop" id="drop">Drop CSV files here, or <label class="link-like">choose files<input type="file" id="files" multiple accept=".csv,text/csv" hidden></label></div>
+      <div class="drop" id="drop">Drop CSV files here, or <label class="link-like">choose files<input type="file" id="files" multiple accept=".csv,text/csv" class="sr-only"></label></div>
       <div class="actions"><button id="example">Try it with the example data</button><span class="muted small">12 made-up listeners who took the demo test</span></div>
     </div>
   </div>
-  <p id="load-msg" class="small"></p>
+  <p id="load-msg" class="small" role="status"></p>
   <p><button class="small-btn" id="clear" hidden>Clear all the loaded data</button></p>
 
   <div class="card" id="options" hidden>
     <h2>Options</h2>
     <div class="field" id="group-row" hidden>Compare groups of participants by
-      <select id="o-group"></select>
+      <select id="o-group" aria-label="Compare groups of participants by"></select>
       <span class="muted small">uses their answers to your questions</span></div>
     <label class="check"><input type="checkbox" id="o-practice"> Include practice parts</label>
     <label class="check"><input type="checkbox" id="o-hp"> Leave out participants who failed the headphone check</label>

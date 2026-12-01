@@ -31,7 +31,14 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: progress isn't kept */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { } },
   };
-  const show = (id) => { $$('.screen').forEach((s) => { s.hidden = s.id !== id; }); window.scrollTo(0, 0); };
+  const show = (id) => {
+    $$('.screen').forEach((s) => { s.hidden = s.id !== id; }); window.scrollTo(0, 0);
+    const h = $(`#${id} h1, #${id} h2`);   // move focus to the new screen's heading, so screen readers announce it
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  };
+  /** announce something to screen readers without moving focus */
+  const say = (msg) => { const el = $('#sr-live'); if (!el) return; el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 60); };
+  const band = (v) => (v >= 80 ? 'Excellent' : v >= 60 ? 'Good' : v >= 40 ? 'Fair' : v >= 20 ? 'Poor' : 'Bad');
 
   /* ================================================================== engine */
   class Engine {
@@ -168,13 +175,13 @@
   }
   /** decode files (paths) and return them padded/trimmed to the first one's length */
   async function loadSet(paths, label) {
-    show('loading'); $('#loading-msg').textContent = `Loading ${label}…`; $('#loading-bar').style.width = '0%';
+    show('loading'); $('#loading-msg').textContent = `Loading ${label}…`; $('#loading-bar').style.width = '0%'; $('#loading-meter').setAttribute('aria-valuenow', 0);
     const uniq = [...new Set(paths)]; let done = 0;
     const map = new Map();
     await Promise.all(uniq.map(async (p) => {
       let b;
       try { b = await decode(await fetchBytes(p)); } catch (e) { throw Object.assign(e, { path: e.path || p, decodeFail: !e.path }); }
-      map.set(p, b); $('#loading-bar').style.width = `${Math.round(100 * ++done / uniq.length)}%`;
+      map.set(p, b); const pc = Math.round(100 * ++done / uniq.length); $('#loading-bar').style.width = `${pc}%`; $('#loading-meter').setAttribute('aria-valuenow', pc);
     }));
     const n = map.get(paths[0]).length;
     return paths.map((p) => padTo(map.get(p), n));
@@ -317,7 +324,8 @@
   const doneItems = () => S.plan.slice(0, S.pos.b).reduce((a, b) => a + b.items.length, 0) + (S.pos.b < S.plan.length ? S.pos.t : 0);
   function progress() {
     const el = $('#progress'); if (!S) { el.hidden = true; return; }
-    el.hidden = false; $('div', el).style.width = `${Math.round(100 * doneItems() / Math.max(1, totalItems()))}%`;
+    const pc = Math.round(100 * doneItems() / Math.max(1, totalItems()));
+    el.hidden = false; $('div', el).style.width = `${pc}%`; el.setAttribute('aria-valuenow', pc);
     el.title = `${doneItems()} of ${totalItems()} done`;
   }
 
@@ -403,10 +411,11 @@
     f.innerHTML = list.map((q, i) => {
       const id = `q_${i}`, req = q.required ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>';
       const opts = q.options || [];
-      if (q.type === 'select') return `<label class="field" data-q="${i}">${esc(q.label)}${req}<select id="${id}"><option value="">Choose…</option>${opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select></label>`;
-      if (q.type === 'radio' || q.type === 'checkbox') return `<fieldset class="field" data-q="${i}"><legend>${esc(q.label)}${req}</legend>${opts.map((o) => `<label class="check"><input type="${q.type}" name="${id}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</fieldset>`;
-      if (q.type === 'textarea') return `<label class="field" data-q="${i}">${esc(q.label)}${req}<textarea id="${id}" rows="3"></textarea></label>`;
-      return `<label class="field" data-q="${i}">${esc(q.label)}${req}<input id="${id}" type="${q.type === 'number' ? 'number' : 'text'}" autocomplete="off"></label>`;
+      const ar = q.required ? ' aria-required="true"' : '';
+      if (q.type === 'select') return `<label class="field" data-q="${i}">${esc(q.label)}${req}<select id="${id}"${ar}><option value="">Choose…</option>${opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select></label>`;
+      if (q.type === 'radio' || q.type === 'checkbox') return `<fieldset class="field" data-q="${i}"${q.required ? ' aria-required="true"' : ''}><legend>${esc(q.label)}${req}</legend>${opts.map((o) => `<label class="check"><input type="${q.type}" name="${id}" value="${esc(o)}"> ${esc(o)}</label>`).join('')}</fieldset>`;
+      if (q.type === 'textarea') return `<label class="field" data-q="${i}">${esc(q.label)}${req}<textarea id="${id}" rows="3"${ar}></textarea></label>`;
+      return `<label class="field" data-q="${i}">${esc(q.label)}${req}<input id="${id}" type="${q.type === 'number' ? 'number' : 'text'}" autocomplete="off"${ar}></label>`;
     }).join('');
     const value = (q, i) => {
       if (q.type === 'radio') { const c = $(`input[name="q_${i}"]:checked`, f); return c ? c.value : ''; }
@@ -424,9 +433,15 @@
       list.forEach((q, i) => {
         const v = value(q, i), el = $(`[data-q="${i}"]`, f);
         el.classList.toggle('bad', !!q.required && !v); if (q.required && !v) missing++;
+        $$('input, select, textarea', el).forEach((c) => { if (q.required && !v) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid'); });
         S.answers[key(q, i)] = v;
       });
-      if (missing) { $('#q-todo').textContent = `Please answer the ${missing} question${missing > 1 ? 's' : ''} marked in red`; $('.bad', f).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (missing) {
+        $('#q-todo').textContent = `Please answer the ${missing} question${missing > 1 ? 's' : ''} marked in red`;
+        const first = $('.bad', f); first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const c = $('input, select, textarea', first); if (c) c.focus({ preventScroll: true });
+        return;
+      }
       Object.entries(S.answers).forEach(([k, v]) => { S.session[`q_${k}`] = v; });
       if (which === 'post') {   // the listening rows were sent already; add these answers to the downloadable copy
         list.forEach((q, i) => { const k = `q_${key(q, i)}`; S.rows.forEach((r) => { r[k] = S.answers[key(q, i)]; }); });
@@ -509,7 +524,7 @@
       tick();
       setTimeout(() => {     // a timer, not animation frames, so slow or background tabs can't get stuck
         done = true; btns.forEach((b) => { b.classList.remove('active'); b.disabled = false; });
-        play.textContent = 'Now choose 1, 2 or 3';
+        play.textContent = 'Now choose 1, 2 or 3'; say('Which tone was the quietest: 1, 2 or 3?');
       }, 4150);
     };
   }
@@ -658,10 +673,11 @@
       (M.listenFirst ? ' Play a version to unlock its slider.' : '') + (hidden && b.requireOne100 !== false ? ' One version is the hidden Reference, so give at least one version 100.' : '');
     $('#m-cols').innerHTML = order.map((ci, k) => `
       <div class="col">
-        <button class="sample" data-pos="${k + 1}"><span class="sname">${k + 1}</span><span class="dot"></span></button>
+        <button class="sample" data-pos="${k + 1}" aria-label="Version ${k + 1}"><span class="sname" aria-hidden="true">${k + 1}</span><span class="dot" aria-hidden="true"></span></button>
         <div class="rate-area"><div class="score unset${M.listenFirst ? ' disabled' : ''}" role="slider" tabindex="${M.listenFirst ? -1 : 0}" data-ci="${ci}"
-          aria-label="Score for version ${k + 1}" aria-valuemin="0" aria-valuemax="100"><div class="track"><div class="fill"></div></div><div class="thumb"></div></div></div>
-        <div class="val unset" data-val="${ci}">&ndash;</div>
+          aria-label="Rating for version ${k + 1}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="not rated yet${M.listenFirst ? ': play this version first' : ''}"
+          ${M.listenFirst ? 'aria-disabled="true"' : ''}><div class="track"><div class="fill"></div></div><div class="thumb"></div></div></div>
+        <div class="val unset" data-val="${ci}" aria-hidden="true">&ndash;</div>
       </div>`).join('');
     $('#m-comment').value = '';
     $('#m-next').textContent = S.pos.t + 1 < nT ? 'Next clip' : S.pos.b + 1 < S.plan.length ? 'Next part' : 'Finish';
@@ -677,10 +693,20 @@
   function mMark(pos) {
     if (!engine.playing || M.played.has(pos)) return;
     M.played.add(pos);
-    if (pos > 0) { const s = $(`.score[data-ci="${M.order[pos - 1]}"]`); if (s) { s.classList.remove('disabled'); s.tabIndex = 0; } }
+    if (pos > 0) {
+      const s = $(`.score[data-ci="${M.order[pos - 1]}"]`);
+      if (s && s.classList.contains('disabled')) { s.classList.remove('disabled'); s.tabIndex = 0; s.setAttribute('aria-disabled', 'false'); s.setAttribute('aria-valuetext', 'not rated yet'); }
+    }
     mTodo();
   }
-  function mButtons() { $$('#m-board button.sample').forEach((b) => { const p = +b.dataset.pos; b.classList.toggle('active', p === M.sel); b.classList.toggle('played', M.played.has(p)); }); }
+  function mButtons() {
+    $$('#m-board button.sample').forEach((b) => {
+      const p = +b.dataset.pos, on = p === M.sel, heard = M.played.has(p);
+      b.classList.toggle('active', on); b.classList.toggle('played', heard);
+      b.setAttribute('aria-pressed', on && engine.playing ? 'true' : 'false');
+      b.setAttribute('aria-label', `${p === 0 ? 'Reference' : `Version ${p}`}${heard ? ', played' : ''}`);
+    });
+  }
   function mTodo() {
     const n = M.order.length, unplayed = [], unrated = [];
     for (let p = 1; p <= n; p++) { if (!M.played.has(p)) unplayed.push(p); if (M.ratings[M.order[p - 1]] === undefined) unrated.push(p); }
@@ -694,10 +720,24 @@
   }
   function mSetScore(ci, v) {
     v = Math.max(0, Math.min(100, Math.round(v))); M.ratings[ci] = v;
-    const s = $(`.score[data-ci="${ci}"]`); s.classList.remove('unset'); s.style.setProperty('--v', v); s.setAttribute('aria-valuenow', v);
+    const s = $(`.score[data-ci="${ci}"]`); s.classList.remove('unset'); s.style.setProperty('--v', v); s.setAttribute('aria-valuenow', v); s.setAttribute('aria-valuetext', `${v}, ${band(v)}`);
     const el = $(`[data-val="${ci}"]`); el.textContent = v; el.classList.remove('unset'); mTodo();
   }
   $('#m-board').addEventListener('click', (e) => { const b = e.target.closest('button.sample'); if (b) mSelect(+b.dataset.pos); });
+  // keyboard control of a focused slider (also how screen readers use it): arrows ±1, Page Up/Down ±10, Home 0, End 100
+  $('#m-cols').addEventListener('keydown', (e) => {
+    const s = e.target.closest('.score'); if (!s || !M || s.classList.contains('disabled')) return;
+    const ci = +s.dataset.ci, cur = M.ratings[ci] ?? 50, step = e.shiftKey ? 10 : 1;
+    const to = { ArrowUp: cur + step, ArrowRight: cur + step, ArrowDown: cur - step, ArrowLeft: cur - step, PageUp: cur + 10, PageDown: cur - 10, Home: 0, End: 100 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); e.stopPropagation();
+    if (M.ratings[ci] === undefined && /Arrow|Page/.test(e.key)) mSetScore(ci, 50); else mSetScore(ci, to);
+  });
+  // focusing a slider while the music plays switches to that version, so you hear what you are rating
+  $('#m-cols').addEventListener('focusin', (e) => {
+    const s = e.target.closest('.score'); if (!s || !M || !engine.playing) return;
+    const pos = M.order.indexOf(+s.dataset.ci) + 1; if (pos !== M.sel) mSelect(pos);
+  });
   let slide = null;
   const scoreAt = (s, e) => { const r = s.getBoundingClientRect(); return 100 * (1 - (e.clientY - r.top) / r.height); };
   $('#m-cols').addEventListener('pointerdown', (e) => {
@@ -743,11 +783,12 @@
     $('#p-help').innerHTML = HOW[type];
     $('#p-question').textContent = b.question || (type === 'ab' ? 'Which version do you prefer?' : 'Is X the same as A or B?');
     $('#p-buttons').className = `pair-buttons n${slots.length}`;
-    $('#p-buttons').innerHTML = slots.map((s, i) => `<button class="sample big-sample${s.name === 'X' ? ' x' : ''}" data-i="${i}"><span class="sname">${s.name}</span><span class="dot"></span></button>`).join('');
+    $('#p-buttons').innerHTML = slots.map((s, i) => `<button class="sample big-sample${s.name === 'X' ? ' x' : ''}" data-i="${i}" aria-label="${s.name}"><span class="sname" aria-hidden="true">${s.name}</span><span class="dot" aria-hidden="true"></span></button>`).join('');
     const answers = type === 'ab'
       ? [['A', 'A'], ['B', 'B'], ...(b.allowNoPreference ? [['none', 'No preference']] : [])]
       : [['A', 'X is A'], ['B', 'X is B']];
-    $('#p-answers').innerHTML = answers.map(([v, l]) => `<button class="answer-btn" data-v="${v}" disabled>${l}</button>`).join('');
+    $('#p-answers').innerHTML = answers.map(([v, l]) => `<button class="answer-btn" data-v="${v}" aria-pressed="false" disabled>${l}</button>`).join('');
+    $('#p-answers').setAttribute('role', 'group'); $('#p-answers').setAttribute('aria-labelledby', 'p-question');
     $('#p-comment').value = '';
     $('#p-next').textContent = S.pos.t + 1 < nT ? 'Next' : S.pos.b + 1 < S.plan.length ? 'Next part' : 'Finish';
     const seq = type === 'axb';
@@ -771,6 +812,8 @@
       const i = +b.dataset.i;
       const active = P.type === 'axb' ? step != null && step >= 0 && engine.seq && engine.seq.items[step] === i : i === P.sel;
       b.classList.toggle('active', active); b.classList.toggle('played', P.played.has(i));
+      b.setAttribute('aria-pressed', active && (P.type === 'axb' || engine.playing) ? 'true' : 'false');
+      b.setAttribute('aria-label', `${P.slots[i].name}${P.played.has(i) ? ', played' : ''}`);
     });
   }
   function pTodo() {
@@ -779,7 +822,7 @@
     else if (P.listenFirst && P.played.size < P.slots.length) {
       canAnswer = false; msg = `Still to hear: ${P.slots.filter((s, i) => !P.played.has(i)).map((s) => s.name).join(', ')}`;
     }
-    $$('#p-answers button').forEach((b) => { b.disabled = !canAnswer; b.classList.toggle('chosen', b.dataset.v === P.answer); });
+    $$('#p-answers button').forEach((b) => { b.disabled = !canAnswer; b.classList.toggle('chosen', b.dataset.v === P.answer); b.setAttribute('aria-pressed', b.dataset.v === P.answer ? 'true' : 'false'); });
     if (canAnswer) msg = P.answer ? 'Ready' : 'Choose an answer';
     $('#p-todo').textContent = msg; $('#p-todo').classList.toggle('ready', !!P.answer && canAnswer);
     $('#p-next').disabled = !(P.answer && canAnswer);
@@ -794,6 +837,7 @@
     setTimeout(() => {      // a timer, not animation frames, so slow or background tabs can't get stuck
       if (P !== mine || !P.seqRunning) return;
       P.seqRunning = false; P.seqDone = true; [0, 1, 2].forEach((i) => P.played.add(i)); pTodo(); pButtons();
+      say('The sequence has finished. Now choose your answer.');
     }, ms);
   });
   $('#p-next').addEventListener('click', () => {
@@ -828,7 +872,8 @@
     $('#r-help').innerHTML = b.allowReplay === false ? 'Press <b>Play</b> to hear the clip. It plays once, so listen carefully. Then choose a rating.'
       : 'Press <b>Play</b> to hear the clip, then choose the rating that fits best. You can play it again if you need to.';
     $('#r-ratings').innerHTML = scale.map((lab, k) => ({ lab, v: k + 1 })).reverse()
-      .map(({ lab, v }) => `<button class="rate-btn" data-v="${v}" disabled><span class="rv">${v}</span>${esc(lab)}</button>`).join('');
+      .map(({ lab, v }) => `<button class="rate-btn" data-v="${v}" aria-pressed="false" aria-label="${v}, ${esc(lab)}" disabled><span class="rv" aria-hidden="true">${v}</span><span aria-hidden="true">${esc(lab)}</span></button>`).join('');
+    $('#r-ratings').setAttribute('aria-labelledby', 'r-title');
     $('#r-next').textContent = S.pos.t + 1 < nT ? 'Next' : S.pos.b + 1 < S.plan.length ? 'Next part' : 'Finish';
     $('#r-play').disabled = false; $('#r-play').innerHTML = '&#9654; Play';
     $('#r-bar').style.width = '0%';
@@ -843,7 +888,7 @@
     $('#r-play').disabled = true; $('#r-play').textContent = 'Playing…';
     setTimeout(() => {      // a timer, not animation frames, so slow or background tabs can't get stuck
       if (Q !== mine) return;
-      Q.playing = false; Q.heard = true; $('#r-bar').style.width = '100%';
+      Q.playing = false; Q.heard = true; $('#r-bar').style.width = '100%'; say('The clip has finished. Now choose a rating.');
       const again = Q.b.allowReplay !== false;
       $('#r-play').disabled = !again; $('#r-play').innerHTML = again ? '&#8635; Play again' : 'Played';
       qTodo();
@@ -851,7 +896,7 @@
   }
   function qTodo() {
     const can = Q.heard;
-    $$('#r-ratings button').forEach((b) => { b.disabled = !can; b.classList.toggle('chosen', +b.dataset.v === Q.rating); });
+    $$('#r-ratings button').forEach((b) => { b.disabled = !can; b.classList.toggle('chosen', +b.dataset.v === Q.rating); b.setAttribute('aria-pressed', +b.dataset.v === Q.rating ? 'true' : 'false'); });
     $('#r-todo').textContent = !can ? 'Play the clip first' : Q.rating ? 'Ready' : 'Choose a rating';
     $('#r-todo').classList.toggle('ready', !!Q.rating && can);
     $('#r-next').disabled = !(Q.rating && can);
@@ -872,6 +917,8 @@
   document.addEventListener('keydown', (e) => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'textarea' || tag === 'input' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((tag === 'button' || tag === 'a' || tag === 'summary') && (e.code === 'Space' || e.key === 'Enter')) return;   // let buttons work as buttons
+    if (e.target.closest && e.target.closest('.score') && /^(Arrow|Page|Home|End)/.test(e.key)) return;
     if (!$('#mushra').hidden && M) {
       const n = M.order.length;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
