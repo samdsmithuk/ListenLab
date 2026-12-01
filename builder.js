@@ -21,7 +21,7 @@
     { id: 'hearing', label: 'Do you have any known hearing problems?', type: 'radio', options: ['No', 'Yes', 'Prefer not to say'], required: true },
     { id: 'headphones', label: 'Which headphones are you using? (make and model, if you know)', type: 'text', required: false },
   ];
-  const CONSENT = 'This listening test is part of an undergraduate research project at [university]. Taking part is voluntary and you can stop at any time by closing this page. Your answers are anonymous: we do not record your name or IP address. The results will be stored securely and used only for this project.\n\nPlease keep the volume at a comfortable level. If you have any questions, contact the researcher using the details below.';
+  const CONSENT = 'This listening test is part of a research project at [organisation]. Taking part is voluntary and you can stop at any time by closing this page. Your answers are anonymous: we do not record your name or IP address. The results will be stored securely and used only for this project.\n\nPlease keep the volume at a comfortable level. If you have any questions, contact the researcher using the details below.';
   const blank = () => ({
     version: 1, id: 'my-listening-test', title: 'My listening test',
     intro: 'Thank you for taking part. You will listen to short audio clips and tell us what you hear.',
@@ -440,7 +440,7 @@
     if (!cfg.title) add('warn', 'Give the test a title.');
     if (!cfg.researcher.name || !cfg.researcher.email) add('warn', 'Add your name and email in step 2, so participants can contact you.');
     if (!cfg.consent.enabled) add('warn', 'There is no consent page. Almost every project needs one: check your ethics approval.');
-    else if (/\[university\]/.test(cfg.consent.text)) add('warn', 'The consent text still says "[university]": edit it to match your ethics form.');
+    else if (/\[(university|organisation)\]/.test(cfg.consent.text)) add('warn', 'The consent text still has a placeholder in square brackets: edit it to match your approved information sheet.');
     if (!cfg.results.endpoint) add('warn', 'No Google Sheet is connected (step 5). Results will only reach you if participants download them and email them to you.');
     else if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(cfg.results.endpoint.trim())) add('warn', 'The Sheet URL doesn\'t look like a web-app URL (https://script.google.com/macros/s/…/exec).');
     if (!cfg.blocks.length) add('error', 'Add at least one listening part (step 4).');
@@ -456,7 +456,7 @@
           if (!t.reference) add('error', `${w}: choose a reference.`);
           if (!t.conditions.length) add('error', `${w}: tick at least one version to rate.`);
           if (t.conditions.length + (b.hiddenReference ? 1 : 0) > 12) add('warn', `${w}: ${t.conditions.length + (b.hiddenReference ? 1 : 0)} versions is a lot (BS.1534 suggests 12 at most).`);
-          if (t.conditions.length && !t.conditions.some((c) => c.role === 'anchor_low')) add('info', `${w}: BS.1534-3 asks for a low anchor (3.5 kHz low-pass). Use "Make ITU anchors", or explain in your report why you left it out.`);
+          if (t.conditions.length && !t.conditions.some((c) => c.role === 'anchor_low')) add('info', `${w}: BS.1534-3 asks for a low anchor (3.5 kHz low-pass). Use "Make ITU anchors", or explain in your write-up why you left it out.`);
         } else {
           if (!t.a.file || !t.b.file) add('error', `${w}: choose both files.`);
           else if (t.a.file === t.b.file) add('error', `${w}: A and B are the same file.`);

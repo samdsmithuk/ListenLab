@@ -1,6 +1,6 @@
 # Listening test template: MUSHRA, A/B, ABX and AXB
 
-A ready-made online listening test for audio projects. It runs from your own free website on GitLab or GitHub, and results go to your own Google Sheet.
+A ready-made online listening test for audio research, teaching and student projects. It runs from your own free website on GitLab or GitHub, and results go to your own Google Sheet.
 You don't need to install anything, write code or run a server. Everything is done in the browser.
 
 Free to use under the [MIT licence](LICENSE). If you use it in your work, please [cite it](#how-to-cite).
@@ -29,10 +29,10 @@ Supported test types:
 > **Everything in your GitLab or GitHub project is public, including your audio files.** Anyone with the link can download them.
 > Only use audio you have the right to share: your own recordings, synthesised sounds, or material with a licence that allows it
 > (for example Creative Commons, and check its terms). **Do not use full commercial tracks.** Short excerpts of commercial music may still
-> need permission, so ask your supervisor if you're unsure.
+> need permission, so check the licence or ask the rights holder if you're unsure.
 
-> **Ethics.** Get your project's ethical approval **before** you send the test to anyone (piloting with friends counts too).
-> Your information and consent page must match your ethics form: who you are, what participants will do, what data you keep and where
+> **Ethics.** Research with people usually needs ethical approval. If your study does, get it **before** you send the test to anyone
+> (piloting with friends counts too). Your information and consent page must match what was approved: who you are, what participants will do, what data you keep and where
 > (your Google Sheet), how long you keep it, and that they can stop at any time. Don't collect anything that identifies people, such as names
 > or email addresses, unless your approval covers it. The test doesn't record names, emails or IP addresses.
 
@@ -97,7 +97,7 @@ Tips for the files:
 1. Open **`https://<your-username>.gitlab.io/<project-name>/builder.html`**.
 2. Drag the same audio files onto **1. Audio files**. The builder checks them and warns you about anything odd (different lengths or sample rates,
    clipping). Nothing is uploaded: this is only for checking and the preview.
-3. Fill in steps 2–5: your details, the consent text (match your ethics form), the questionnaire, and one or more listening parts.
+3. Fill in steps 2–5: your details, the consent text (match your approved information sheet), the questionnaire, and one or more listening parts.
    - **MUSHRA:** one trial per reference clip. Tick the versions to rate. A hidden reference is added automatically. **Make ITU anchors** creates the
      3.5 kHz (low) and 7 kHz (mid) low-pass anchors from your reference. Download them with **Download the generated files** and upload them to `audio` too.
    - **A/B, ABX, AXB:** one trial per pair of files. Set **Repeats**. The test balances which version appears as A, and what X is, for you.
@@ -130,7 +130,8 @@ When people take the test, two tabs appear in your Sheet:
 
 Notes:
 
-- If your university Google account won't let you choose **Anyone**, use a personal Gmail account instead, and say so in your ethics form.
+- If your organisation's Google account won't let you choose **Anyone**, use a personal Gmail account instead. If your study has ethical approval,
+  check that this matches what you said about where the data is stored.
 - If you edit the script later, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. That keeps the same URL.
 - Participants can also download their answers at the end, as a back-up. If saving fails, they're asked to email the file to you.
 
@@ -158,7 +159,7 @@ You'll get:
 - **A/B:** how many people preferred each version, with a binomial test.
 - **ABX / AXB:** % correct for each participant and pooled, with binomial tests against guessing.
 - Options to leave out practice parts, people who failed the headphone check, and people who didn't finish.
-- Downloads of each plot (SVG for your report, or PNG) and of tidy data and summary tables (CSV).
+- Downloads of each plot (SVG for papers and reports, or PNG) and of tidy data and summary tables (CSV).
 
 Confirm your key results in R, SPSS, MATLAB or Python using the tidy data. For example, in R:
 
@@ -274,7 +275,7 @@ in [`LICENSE`](LICENSE) in any copy of the code. It comes with no warranty. © 2
 
 ---
 
-*For supervisors:* forks keep a link to this project. If the template is updated, students can click **Update fork** on their project page,
-as long as they haven't edited the same files. Students only edit `config.json` and the `audio` folder, so updates normally apply cleanly.
-To make step 4 shorter, you can set up one Google Sheet with the script already pasted in, and share a link ending in `/copy`
-(e.g. `https://docs.google.com/spreadsheets/d/<id>/copy`). Each student then only has to do the Deploy part.
+*Setting this up for a class or a research group?* Forks keep a link to this project. If the template is updated, anyone with a fork can click
+**Update fork** on their project page, as long as they haven't edited the same files. Most people only edit `config.json` and the `audio` folder,
+so updates normally apply cleanly. To make step 4 shorter, you can set up one Google Sheet with the script already pasted in, and share a link
+ending in `/copy` (e.g. `https://docs.google.com/spreadsheets/d/<id>/copy`). Each person then only has to do the Deploy part.

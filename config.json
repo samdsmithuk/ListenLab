@@ -8,7 +8,7 @@
   "askParticipantId": false,
   "consent": {
     "enabled": true,
-    "text": "This listening test is part of an undergraduate research project. Taking part is voluntary and you can stop at any time by closing this page. Your answers are anonymous: we do not record your name or IP address. The results will be stored securely and used only for this project.\n\nPlease keep the volume at a comfortable level. If you have any questions, contact the researcher using the details below.",
+    "text": "This listening test is part of a research project. Taking part is voluntary and you can stop at any time by closing this page. Your answers are anonymous: we do not record your name or IP address. The results will be stored securely and used only for this project.\n\nPlease keep the volume at a comfortable level. If you have any questions, contact the researcher using the details below.",
     "statements": [
       "I have read the information above and agree to take part.",
       "I am 18 or over."
