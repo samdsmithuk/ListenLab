@@ -48,18 +48,18 @@ Supported test types:
 
 These steps use **GitLab**. If you'd rather use **GitHub**, follow [Using GitHub instead](#using-github-instead) for this step, then carry on from step 2.
 
-1. Sign in to [gitlab.com](https://gitlab.com) (a free account is fine).
-2. Open this project and click **Fork** (top right). Choose your username as the namespace, leave the visibility as **Public**, and click **Fork project**.
-   You can give it a better name, e.g. `codec-listening-test`. The name becomes part of your test's web address.
-3. In **your** copy, go to **Settings → General → Visibility, project features, permissions**. Find **Pages**, set it to **Everyone**, and click **Save changes**.
-4. Go to **Build → Pipelines**. A new fork has no pipelines yet ("There are currently no pipelines"), so start the first one yourself:
-   click **New pipeline** (top right), leave the branch as `main`, and click **New pipeline** again. (Older versions of GitLab call this
-   button **Run pipeline**.) After this, every commit starts a pipeline by itself. If there's no such button, turn on **CI/CD** under
-   **Settings → General → Visibility, project features, permissions**.
-   GitLab may ask you to verify your account before it will run (usually with a phone number). This is free.
-5. When the pipeline shows **Passed** (about a minute), go to **Deploy → Pages**. Untick **Use unique domain** and save.
-   Your site's address is shown there, and looks like **`https://<your-username>.gitlab.io/<project-name>/`**.
-6. Open that address. You should see the demo test. Add `builder.html` to the end of the address for the Test builder.
+1. **Sign in** to [gitlab.com](https://gitlab.com). A free account is fine.
+2. **Fork this project:** click **Fork** (top right). Type a name for your test (it becomes part of the web address), keep it **Public**,
+   and click **Fork project**.
+3. **Build the site:** in your copy, go to **Build → Pipelines** and click **New pipeline**. On the next page, click **New pipeline** again.
+   Wait until it says **Passed** (about a minute).
+   - Asked to verify your account? Do it (it's free), then try again.
+   - No **New pipeline** button? Go to **Settings → General → Visibility, project features, permissions**, turn on **CI/CD**, and click **Save changes**.
+4. **Get a short web address:** go to **Deploy → Pages**, open the **Domains & settings** tab, untick **Use unique domain**, and click **Save changes**.
+5. **Make it public:** go to **Settings → General → Visibility, project features, permissions**. Check that **Pages** says **Everyone**
+   (change it and click **Save changes** if not).
+6. **Open your test** at **`https://<your-username>.gitlab.io/<project-name>/`**. You should see the demo test.
+   The Test builder is the same address with `builder.html` on the end.
 
 Every time you commit a change, the site rebuilds itself within a minute or two.
 
@@ -288,7 +288,7 @@ or open `tests/index.html` on your site, which runs the same checks in your brow
 
 | Problem | What to do |
 |---|---|
-| The site shows a 404 page | GitLab: check the pipeline passed (**Build → Pipelines**), and that Pages is set to **Everyone** (step 1.3). GitHub: check **Settings → Pages** is set to deploy from `main`, and wait a few minutes after the first commit. |
+| The site shows a 404 page | GitLab: check the pipeline passed (**Build → Pipelines**), and that Pages is set to **Everyone** (step 1.5). GitHub: check **Settings → Pages** is set to deploy from `main`, and wait a few minutes after the first commit. |
 | The site asks people to sign in to GitLab | **Settings → General → Visibility → Pages: Everyone**. |
 | "This test isn't set up correctly" | `config.json` has a mistake. Make it again in the builder and paste the whole thing in. |
 | "The audio could not be loaded … 404" | The file isn't in `audio/`, or the name doesn't match exactly (it's case-sensitive). |
