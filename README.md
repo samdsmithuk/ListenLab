@@ -146,7 +146,7 @@ This is where your results will go. It takes about five minutes, once.
 8. **Connect it:** in the Test builder, paste it into **5. Where the results go** and press **Test the connection**. You should see
    "Connected to your Sheet". Then copy `config.json` into GitLab again (step 3.6).
 
-**Optional, but a good idea:** lock the Sheet to your test. Near the top of the script, change `var TEST_ID = '';` to your Test ID from
+**Optional, but a good idea:** lock the Sheet to your test. In the **YOUR SETTINGS** box at the top of the script, change `var TEST_ID = '';` to your Test ID from
 step 2 of the builder, e.g. `var TEST_ID = 'my-listening-test';`, then deploy a new version (see the notes below). The Sheet then rejects
 results from any other test, so a second test can't write into it by mistake. (A second line, `READ_KEY`, is for reading your
 results on the analysis page: see step 6.)
@@ -199,12 +199,17 @@ Open **`analysis.html`** on your site (or press **Try it with the example data**
 **The quick way: read straight from your Sheet.** This needs a password, which keeps your participants' data private (your Sheet's
 web address is visible inside the public test, so without a password anyone could read the results). Setting it up takes two minutes, once:
 
-1. On the analysis page, open **First time? Set up the password** and press **Make a password**. Copy the line it shows,
-   e.g. `var READ_KEY = '…';`.
-2. In your Sheet, open **Extensions → Apps Script**, replace the line `var READ_KEY = '';` near the top with the line you copied, and click **Save**.
-3. **Deploy → Manage deployments →** the pencil icon → **Version: New version → Deploy**. The URL stays the same.
-4. Back on the analysis page, the web-app URL is usually filled in already. Press **Load my results**, and tick **Remember on this computer**
-   (on your own computer only). After that, **Refresh** brings in new results whenever you like.
+1. **Choose a password:** on the analysis page, open **First time? Set up the password**. Type a password (letters and numbers),
+   or press **Make a password**. The page shows the exact line to copy, e.g. `var READ_KEY = 'tR7qW2mKx9';`.
+2. **Put it in your Sheet's script:** in your Sheet, click **Extensions → Apps Script**. In the **YOUR SETTINGS** box at the top,
+   replace the line `var READ_KEY = '';` with the line you copied, and click **Save**. (Can't see it? Press **Ctrl+F**, or **Cmd+F** on a Mac,
+   and type `READ_KEY`.)
+3. **Deploy a new version:** saving on its own isn't enough. Click **Deploy → Manage deployments**, then the pencil (**Edit**),
+   set **Version** to **New version**, and click **Deploy**. The URL stays the same.
+4. **Load your results:** back on the analysis page, the web-app URL is usually filled in already. Press **Load my results**, and tick
+   **Remember on this computer** (on your own computer only). After that, **Refresh** brings in new results whenever you like.
+
+If you press **Load my results** before doing steps 2 and 3, the page tells you and shows the line to copy.
 
 Never put the password in the Test builder or `config.json`, because those are public.
 

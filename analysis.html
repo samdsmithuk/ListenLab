@@ -31,14 +31,17 @@
       <p id="s-state" class="small"></p>
       <details id="s-setup"><summary>First time? Set up the password (2 minutes)</summary>
         <ol class="how small">
-          <li><button class="small-btn" id="s-gen">Make a password</button> It appears in the Password box above, and as a line of code:
+          <li><b>Choose a password.</b> Type one in the Password box above, or <button class="small-btn" id="s-gen">Make a password</button>.
+            The line to copy appears here:
             <div id="s-line-wrap" hidden><pre class="code" id="s-line"></pre><button class="small-btn" id="s-copy-line">Copy the line</button></div></li>
-          <li>Open your Sheet, then <b>Extensions &rarr; Apps Script</b>. Near the top, replace the line <code>var READ_KEY = '';</code> with the line you copied,
-            and click <b>Save</b>.</li>
-          <li><b>Deploy &rarr; Manage deployments &rarr;</b> the pencil icon &rarr; <b>Version: New version &rarr; Deploy</b>. The URL stays the same.</li>
-          <li>Press <b>Load my results</b>. Tick <b>Remember on this computer</b> so you don't have to type the password again.</li>
+          <li><b>Put it in your Sheet's script.</b> Open your results Sheet and click <b>Extensions &rarr; Apps Script</b>.
+            In the <b>YOUR SETTINGS</b> box at the top, replace the line <code>var READ_KEY = '';</code> with the line you copied, and click <b>Save</b>.
+            <span class="muted">(Can't see it? Press Ctrl+F, or Cmd+F on a Mac, and type READ_KEY.)</span></li>
+          <li><b>Deploy a new version.</b> Saving on its own isn't enough: click <b>Deploy &rarr; Manage deployments</b>, then the pencil (<b>Edit</b>),
+            set <b>Version</b> to <b>New version</b>, and click <b>Deploy</b>. The web-app URL stays the same.</li>
+          <li><b>Load your results.</b> Press <b>Load my results</b>, and tick <b>Remember on this computer</b> so you don't have to type the password again.</li>
         </ol>
-        <p class="muted small">Don't put this password in the Test builder or <code>config.json</code>: those are public. Your Sheet needs the script from ListenLab 1.2 or later.</p>
+        <p class="muted small">Don't put this password in the Test builder or <code>config.json</code>: those are public.</p>
       </details>
     </div>
     <div class="card">

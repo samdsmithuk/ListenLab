@@ -1,32 +1,39 @@
-/**
- * @OnlyCurrentDoc
- * (This line limits the script to the Sheet it is attached to: it can't see any of your other files.)
+/** @OnlyCurrentDoc  (this limits the script to the Sheet it is attached to: it can't see any of your other files) */
+
+// =====================================================================================
+//   YOUR SETTINGS: the only two lines you might change
+// =====================================================================================
+//
+//   1. A password for reading your results on the ListenLab analysis page.
+//      Put it between the quotes, e.g.   var READ_KEY = 'tR7qW2mKx9';
+//      Leave it as '' to switch reading off. Never put it in the Test builder: that is public.
+var READ_KEY = '';
+//
+//   2. Optional: your Test ID (step 2 of the Test builder), so this Sheet only accepts results
+//      from that test, e.g.   var TEST_ID = 'my-listening-test';
+var TEST_ID = '';
+//
+//   After changing either line: click Save, then Deploy -> Manage deployments -> the pencil (Edit)
+//   -> Version: New version -> Deploy. (Saving on its own is not enough.)
+// =====================================================================================
+
+
+/*
+ * ListenLab: listening test results -> Google Sheet.
  *
- * Listening test results → Google Sheet.
- *
- * Paste this into Extensions → Apps Script of a new Google Sheet, then
- * Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+ * Paste this into Extensions -> Apps Script of a new Google Sheet, then
+ * Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone).
  * Put the web-app URL into the Test builder under "Results".
  *
  * The test sends two kinds of data:
- *   rows    → the "Results" tab: one row per rating or answer
- *   session → the "Participants" tab: one row per participant (updated as they go)
+ *   rows    -> the "Results" tab: one row per rating or answer
+ *   session -> the "Participants" tab: one row per participant (updated as they go)
  * New columns are added automatically, so you never have to set up headers.
- *
- * The analysis page can also read the results back, but only with the password in READ_KEY below.
+ * The analysis page can read the results back, but only with the password in READ_KEY.
  */
 
 var RESULTS = 'Results';
 var PARTICIPANTS = 'Participants';
-
-// Optional: put your Test ID here (from the Test builder, step 2) so this Sheet only accepts
-// results from that test, e.g.  var TEST_ID = 'my-listening-test';
-var TEST_ID = '';
-
-// Optional: a password that lets the analysis page read your results straight from this Sheet.
-// The analysis page makes one for you ("Connect to your Google Sheet"). Leave it empty to switch reading off.
-// Never put this password in the Test builder or config.json: those are public.
-var READ_KEY = '';
 
 // Safety limits. Anyone can find the web-app URL in a public test, so the script only accepts
 // data that looks like listening-test results, and never more than this in one request.
@@ -53,8 +60,8 @@ function doPost(e) {
 
 /** Send both tabs back to the analysis page, if the password matches. */
 function readAll(ss, key) {
-  if (!READ_KEY) return json({ ok: false, error: 'Reading is switched off. Set READ_KEY near the top of the script, then deploy a new version.' });
-  if (String(key || '') !== READ_KEY) { Utilities.sleep(1500); return json({ ok: false, error: 'Wrong password' }); }
+  if (!READ_KEY) return json({ ok: false, error: 'Reading is switched off: this Sheet has no password yet', code: 'no_key' });
+  if (String(key || '') !== READ_KEY) { Utilities.sleep(1500); return json({ ok: false, error: 'Wrong password', code: 'wrong_key' }); }
   return json({ ok: true, sheet: ss.getName(), results: readTab(ss.getSheetByName(RESULTS)), participants: readTab(ss.getSheetByName(PARTICIPANTS)) });
 }
 

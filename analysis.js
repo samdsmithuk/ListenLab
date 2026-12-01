@@ -116,8 +116,15 @@
     try {
       const r = await fetch(url, { method: 'POST', body: JSON.stringify({ kind: 'read', key }) }), j = await r.json();
       if (!j.ok) {
-        st.innerHTML = `<span class="bad">${esc(j.error)}.</span>` + (/unknown request|invalid session/i.test(j.error)
-          ? ' <span class="muted">Your Sheet has an older copy of the script. Paste in the latest <code>Code.gs</code>, add your password, and deploy a new version.</span>' : '');
+        const err = String(j.error || '').replace(/\.+$/, '');
+        if (j.code === 'no_key' || /switched off/i.test(err)) {          // the Sheet has no password yet: walk them through it
+          st.innerHTML = '<span class="bad">Your Sheet doesn\'t have a password yet.</span> Follow the steps below: they show the exact line to put in your script.';
+          showLine(); $('#s-setup').open = true; $('#s-setup').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (j.code === 'wrong_key' || /wrong password/i.test(err)) {
+          st.innerHTML = '<span class="bad">That password doesn\'t match the one in your Sheet\'s script.</span> Check the <code>READ_KEY</code> line in the script. If you changed it, remember to deploy a <b>new version</b>.';
+        } else if (/unknown request|invalid session/i.test(err)) {
+          st.innerHTML = '<span class="bad">Your Sheet has an older copy of the script.</span> Paste in the latest <code>Code.gs</code>, add your password, and deploy a new version.';
+        } else st.innerHTML = `<span class="bad">${esc(err)}.</span>`;
         return;
       }
       src.sheet = { name: j.sheet || 'Sheet', results: j.results || [], participants: j.participants || [] };
@@ -132,10 +139,16 @@
   $('#s-connect').addEventListener('click', connect);
   $('#s-refresh').addEventListener('click', connect);
   $('#s-remember').addEventListener('change', () => { if (!$('#s-remember').checked) store.del(SHEET_KEY); });
+  // the exact line to paste into the script, for whatever is in the Password box
+  function showLine() {
+    const k = $('#s-key').value.trim(), bad = /['"\\]/.test(k);
+    $('#s-line').textContent = bad ? 'Please use only letters and numbers in the password (no quote marks or backslashes).' : `var READ_KEY = '${k}';`;
+    $('#s-copy-line').hidden = bad; $('#s-line-wrap').hidden = !k;
+  }
+  $('#s-key').addEventListener('input', showLine);
   $('#s-gen').addEventListener('click', () => {
-    const A = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(24); crypto.getRandomValues(r);
-    const k = Array.from(r, (x) => A[x % A.length]).join('');
-    $('#s-key').value = k; $('#s-line').textContent = `var READ_KEY = '${k}';`; $('#s-line-wrap').hidden = false;
+    const A = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(20); crypto.getRandomValues(r);
+    $('#s-key').value = Array.from(r, (x) => A[x % A.length]).join(''); showLine(); $('#s-copy-line').textContent = 'Copy the line';
   });
   $('#s-copy-line').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#s-line').textContent); $('#s-copy-line').textContent = 'Copied'; } catch (e) { } });
 
