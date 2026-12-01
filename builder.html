@@ -145,8 +145,9 @@
       <input data-path="results.endpoint" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
     <div class="actions"><button id="test-endpoint">Test the connection</button><span id="endpoint-state" class="small"></span></div>
     <h3>At the end of the test <span class="muted">(optional)</span></h3>
-    <p class="small">If you recruit through Prolific, SONA or another site, put its completion link here. Participants are sent there once
-      their answers are saved. <code>{pid}</code> is replaced by their participant ID and <code>{code}</code> by their participant code.</p>
+    <p class="small">Only for recruitment sites such as Prolific (paid participants) or SONA (course credit): they need each participant to be
+      sent to a completion link at the end, to confirm they finished. <b>Leave these empty if you share the test's link yourself.</b>
+      Participants are sent there once their answers are saved. <code>{pid}</code> is replaced by their participant ID and <code>{code}</code> by their participant code.</p>
     <div class="grid2">
       <label class="field">Link when they finish<input data-path="finishUrl" placeholder="https://app.prolific.com/submissions/complete?cc=…" spellcheck="false"></label>
       <label class="field">Link if the headphone check stops them <span class="muted">(optional)</span><input data-path="screenOutUrl" placeholder="https://…" spellcheck="false"></label>
