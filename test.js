@@ -591,7 +591,7 @@
     ab: 'Press <b>Play</b>, then click <b>A</b> and <b>B</b> to switch between them as often as you like. Drag across the waveform to loop a short section.',
     abx: 'Press <b>Play</b>, then click <b>A</b>, <b>B</b> and <b>X</b> to switch between them as often as you like. Drag across the waveform to loop a short section.',
     axb: 'Press <b>Play A, X, B</b> to hear the three clips in order. You can play the sequence again, or click a single clip to hear just that one.',
-    acr: 'You will hear one clip at a time. Press <b>Play</b>, listen to the whole clip, then choose the rating that best describes its quality.',
+    acr: 'Press <b>Play</b>, listen to the whole clip, then choose the rating that best describes its quality.',
   };
   function runBlock() {
     if (S.pos.b >= S.plan.length) { nextStage(); return; }

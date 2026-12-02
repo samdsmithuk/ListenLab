@@ -11,7 +11,9 @@
 <a class="skip-link" href="#main">Skip to the progress</a>
 <header class="topbar">
   <div class="brand">ListenLab &middot; Progress</div>
-  <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a><a href="analysis.html">Analysis</a></nav>
+  <nav class="links small"><a href="./">The test</a><a href="builder.html">Test builder</a><a href="analysis.html">Analysis</a><a id="guide-link" href="https://gitlab.com/SamDSmithUK/ListenLab#readme" target="_blank" rel="noopener">Guide</a></nav>
+  <script>/* the Guide link points at this project's own README */ (() => { const m = location.hostname.match(/^([^.]+)\.(gitlab|github)\.io$/), p = location.pathname.split('/').filter(Boolean)[0];
+    if (m && p && !/\.html$/.test(p)) document.getElementById('guide-link').href = `https://${m[2]}.com/${m[1]}/${p}#readme`; })();</script>
 </header>
 
 <main class="wide" id="main">

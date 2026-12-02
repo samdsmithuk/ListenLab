@@ -237,6 +237,12 @@ button.sample.active .dot { background: #fff; }
   .score { width: 30px; }
   .score .thumb { width: 24px; }
   .keys { display: none; }
+  /* use the spare width when there are only a few versions; many versions still scroll sideways */
+  .board { width: 100%; }
+  .cols { flex: 1; }
+  .col { flex: 1 0 33px; max-width: 56px; }
+  button.sample { width: calc(100% - 4px); max-width: 46px; }
+  button.sample .dot { top: 3px; right: 3px; width: 6px; height: 6px; }
 }
 
 /* ================= listening-test-template additions ================= */

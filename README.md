@@ -23,6 +23,8 @@ a **progress** page to watch it while you recruit, and an **analysis** page with
 
 - **Everything in your project is public, including the audio.** Only use audio you have the right to share: your own recordings, synthesised
   sounds, or material with a licence that allows it. **Don't use full commercial tracks.** If you're unsure about an excerpt, check its licence.
+- **The results are private.** Answers go to your own Google Sheet, which only you can open unless you share it. The progress and analysis
+  pages need your analysis password to read it.
 - **Ethics:** research with people usually needs ethical approval. If yours does, get it **before** you send the test to anyone, including
   friends for a pilot. Your consent page must match what was approved.
 - The test doesn't record names, emails or IP addresses. Each participant gets a **participant code** at the end, which they can quote if they
@@ -184,8 +186,8 @@ Where this guide says…
   1. Press **+ Add a group** (two groups appear).
   2. On each part, set **Who does this part** to **Everyone** or to one group.
 
-  Participants are shared out between the groups in turn. The balanced order and groups use your Google Sheet to count participants:
-  after updating to 1.4, paste in the latest `Code.gs` and deploy a new version. Without the Sheet, people get a random group or order.
+  Participants are shared out between the groups in turn. The balanced order and groups use your Google Sheet to count participants.
+  Without the Sheet, people get a random group or order. (A Sheet set up before version 1.4 needs the latest `Code.gs`, deployed as a new version.)
 - **Attention checks (optional):** tick **Attention check** on an A/B, ABX, AXB or MOS trial with an obvious answer, and say what the right
   answer is. Participants aren't told. The analysis leaves these trials out, and can leave out people who got one wrong.
 
