@@ -160,7 +160,7 @@ Where this guide says…
 | **Build → Pipelines** | the **Actions** tab |
 | **Update fork** | **Sync fork** → **Update branch** |
 
-The GitHub copy updates by itself from this project. The main project is on [GitLab](https://gitlab.com/SamDSmithUK/ListenLab).
+The GitHub copy updates by itself from this project. Please report problems on [GitLab](https://gitlab.com/SamDSmithUK/ListenLab/-/issues).
 
 ## Preparing your audio
 
