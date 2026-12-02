@@ -6,8 +6,8 @@ authors:
   - family-names: Smith
     given-names: Samuel
     affiliation: Department of Computer Science, Birmingham City University
-version: 1.5.0
-date-released: 2026-12-01
+version: 1.5.1
+date-released: 2026-12-02
 license: MIT
 repository-code: "https://gitlab.com/SamDSmithUK/ListenLab"
 url: "https://samdsmithuk.gitlab.io/listenlab/"

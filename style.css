@@ -75,7 +75,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .how li { margin-bottom: 8px; }
 
 .field { display: block; margin: 0 0 16px; font-weight: 600; font-size: .95rem; }
-.field input:not([type="file"]), .field textarea {
+.field input:not([type="file"]):not([type="radio"]):not([type="checkbox"]), .field textarea {
   display: block; width: 100%; margin-top: 6px; padding: 9px 11px; font: inherit; font-weight: normal;
   border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
 }
@@ -83,6 +83,9 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .field input:focus, .field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
 .check { display: block; margin: 8px 0; }
 .check input { margin-right: 6px; }
+/* questionnaire and consent: box and answer side by side, long answers wrap beside the box */
+fieldset.field .check, .big-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+fieldset.field .check input, .big-check input { flex: none; width: 1.15em; height: 1.15em; margin: .15em 0 0; accent-color: var(--accent); cursor: pointer; }
 
 button {
   font: inherit; font-weight: 600; color: var(--ink); background: var(--surface);
@@ -256,7 +259,7 @@ fieldset.field .check { font-weight: normal; }
 .field.bad input, .field.bad select, .field.bad textarea, input.bad { border-color: #c2412d !important; }
 .req { color: #c2412d; }
 .big-check { font-size: 1.02rem; margin: 10px 0; }
-.big-check input { transform: scale(1.25); margin-right: 10px; }
+.big-check input { width: 1.35em; height: 1.35em; margin-top: .05em; }
 
 .hp-choices { display: flex; gap: 14px; margin: 16px 0 8px; }
 .hp-choices button { width: 76px; height: 76px; font-size: 1.6rem; border-radius: 14px; }

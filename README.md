@@ -357,7 +357,7 @@ If you use ListenLab for a project, dissertation, paper or report, please cite i
 
 **APA (7th edition):**
 
-> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.5.0) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
+> Smith, S. (2026). *ListenLab: A free browser toolkit for MUSHRA, A/B, ABX and AXB listening tests* (Version 1.5.1) [Computer software]. Department of Computer Science, Birmingham City University. https://gitlab.com/SamDSmithUK/ListenLab
 
 **BibTeX:**
 
@@ -366,7 +366,7 @@ If you use ListenLab for a project, dissertation, paper or report, please cite i
   author    = {Smith, Samuel},
   title     = {{ListenLab}: A free browser toolkit for {MUSHRA}, {A/B}, {ABX} and {AXB} listening tests},
   year      = {2026},
-  version   = {1.5.0},
+  version   = {1.5.1},
   publisher = {Department of Computer Science, Birmingham City University},
   url       = {https://gitlab.com/SamDSmithUK/ListenLab}
 }

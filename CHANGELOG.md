@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-12-02)
+
+- **Questionnaire fix:** the round buttons and tick boxes now sit beside their answers, not on a line of their own.
+
 ## 1.5.0 (2026-12-01)
 
 - **A ready-made results Sheet:** make a copy, deploy, done. No code to paste.
