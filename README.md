@@ -63,7 +63,7 @@ From now on, every change you commit rebuilds the site by itself, in a minute or
 
 Your results will go into this Sheet. It comes with everything set up: you don't need to touch any code.
 
-1. **Copy the results Sheet:** sign in to Google, open the [ListenLab results Sheet](SHEET_COPY_URL), and click **Make a copy**.
+1. **Copy the results Sheet:** sign in to Google, open the [ListenLab results Sheet](https://docs.google.com/spreadsheets/d/1ykxyGb0Q3q83kArDEcVhhVv3weGH1Hc8m0e6LEW-6IQ/copy), and click **Make a copy**.
 2. **Open the script:** in your copy, click **Extensions → Apps Script**.
 3. **Deploy it:** click **Deploy → New deployment**. Click the cog next to **Select type** and choose **Web app**. Set **Execute as** to **Me**
    and **Who has access** to **Anyone**, then click **Deploy**.
