@@ -352,8 +352,9 @@ logo.png                                       the ListenLab logo (README and br
 
 ## Setting this up for a class or a research group
 
-- Forks keep a link to this project. When the template is updated, people can click **Update fork** on their project page. Most people only
-  change `config.json` and the `audio` folder, so updates apply cleanly.
+- Forks keep a link to this project. When the template is updated, people can click **Update fork** on their project page
+  (on GitHub: **Sync fork**, then **Update branch**). Most people only change `config.json` and the `audio` folder, so updates
+  apply cleanly.
 
 ## How to cite
 
