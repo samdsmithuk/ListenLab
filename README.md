@@ -145,9 +145,9 @@ and where people stop. It uses the same password as the analysis page (step 6).
 Everything except step 1 works the same way.
 
 1. **Sign in** to [github.com](https://github.com). A free account is fine.
-2. **Import this project:** click **+** (top right) → **Import repository**. Paste `https://gitlab.com/SamDSmithUK/ListenLab.git` as the old
-   repository's URL, type a name, choose **Public**, and click **Begin import**. It takes a minute or two.
-3. **Turn on the website:** in your new repository, go to **Settings → Pages**. Set **Source** to **Deploy from a branch**, choose **main** and
+2. **Fork the GitHub copy:** open [github.com/samdsmithuk/ListenLab](https://github.com/samdsmithuk/ListenLab) and click **Fork** (top right).
+   Type a name for your test (it becomes part of the web address) and click **Create fork**.
+3. **Turn on the website:** in your fork, go to **Settings → Pages**. Set **Source** to **Deploy from a branch**, choose **main** and
    **/ (root)**, and click **Save**.
 4. **Open your test:** after a minute or two, reload the page. Your address appears at the top: `https://<your-username>.github.io/<repository-name>/`.
 
@@ -158,6 +158,9 @@ Where this guide says…
 | open the `audio` folder → **+** → **Upload file** | open the `audio` folder → **Add file** → **Upload files** → **Commit changes** (files under 25 MB) |
 | open `config.json` → **Edit** → **Edit single file** → **Commit changes** | open `config.json` → the pencil icon → paste → **Commit changes** |
 | **Build → Pipelines** | the **Actions** tab |
+| **Update fork** | **Sync fork** → **Update branch** |
+
+The GitHub copy updates by itself from this project. The main project is on [GitLab](https://gitlab.com/SamDSmithUK/ListenLab).
 
 ## Preparing your audio
 
