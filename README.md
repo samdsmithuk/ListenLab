@@ -1,3 +1,5 @@
+<img src="logo.png" alt="ListenLab logo: three faders on a studio panel" width="96">
+
 # ListenLab: listening tests in the browser
 
 ListenLab is a ready-made online listening test for audio research, teaching and student projects.
@@ -344,6 +346,7 @@ tests/                                         the automated checks (open tests/
 examples/example-results.csv                   made-up results for trying the analysis
 tools/                                         Python scripts that made the demo audio and example results
 LICENSE, CITATION.cff, CHANGELOG.md            licence, citation details, what changed in each version
+logo.png                                       the ListenLab logo (README and browser tab)
 .gitlab-ci.yml, .nojekyll                      publish the website (don't change)
 ```
 
